@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "掼蛋实战牌桌",
+  "usingComponents": {
+    "pcard": "/components/pcard/pcard"
+  }
+}

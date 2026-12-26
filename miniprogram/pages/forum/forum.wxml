@@ -1,0 +1,55 @@
+<view class="wrap">
+  <view class="fp-bar">
+    <view class="fp-tag {{tag===item?'on':''}}" wx:for="{{tags}}" wx:key="*this"
+          bindtap="setTag" data-t="{{item}}">{{item}}</view>
+  </view>
+
+  <view class="row-between fp-sort">
+    <text class="sub">共 {{posts.length}} 个话题</text>
+    <view class="row">
+      <text class="fp-sbtn {{!sortHot?'on':''}}" bindtap="setSort" data-hot="0">最新</text>
+      <text class="fp-sbtn {{sortHot?'on':''}}" bindtap="setSort" data-hot="1">最热</text>
+    </view>
+  </view>
+
+  <view class="card fp-item" wx:for="{{posts}}" wx:key="id" bindtap="open" data-id="{{item.id}}">
+    <view class="row-between">
+      <view class="row">
+        <view class="fp-av">{{item.avatarText}}</view>
+        <view class="col">
+          <text class="fp-au">{{item.author}}</text>
+          <text class="sub">{{item.timeText}}</text>
+        </view>
+      </view>
+      <view class="badge">{{item.tag}}</view>
+    </view>
+    <view class="fp-t">{{item.title}}</view>
+    <view class="sub fp-b">{{item.brief}}…</view>
+    <view class="row-between fp-foot">
+      <view class="row">
+        <view class="fp-act {{item.liked?'liked':''}}" catchtap="like" data-id="{{item.id}}">
+          {{item.liked?'♥':'♡'}} {{item.likes}}
+        </view>
+        <view class="fp-act">💬 {{item.comments}}</view>
+      </view>
+      <text class="sub">查看详情 ›</text>
+    </view>
+  </view>
+
+  <view class="empty" wx:if="{{!posts.length}}">这个话题下还没有内容，来发第一帖吧</view>
+</view>
+
+<view class="fp-fab" bindtap="toggleForm">{{showForm?'×':'＋'}}</view>
+
+<!-- 发帖面板 -->
+<view class="fp-mask" wx:if="{{showForm}}" bindtap="toggleForm"></view>
+<view class="fp-form" wx:if="{{showForm}}">
+  <view class="h2">发布新话题</view>
+  <input class="fp-in" placeholder="标题，例如：队友只剩 1 张该不该拆炸弹" value="{{title}}" bindinput="onTitle" />
+  <textarea class="fp-ta" placeholder="说清楚你的牌型、局面和疑问，别人才能帮你复盘" value="{{content}}" bindinput="onContent" maxlength="800" />
+  <view class="row fp-tags">
+    <view class="fp-tg {{newTag===item?'on':''}}" wx:for="{{postTags}}" wx:key="*this"
+          bindtap="pickTag" data-t="{{item}}">{{item}}</view>
+  </view>
+  <view class="btn primary" bindtap="submitPost">发布</view>
+</view>

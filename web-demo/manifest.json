@@ -1,0 +1,25 @@
+{
+  "name": "掼蛋实战学堂",
+  "short_name": "掼蛋学堂",
+  "description": "掼蛋算牌 AI 实战练习：每一手都给算牌依据、读对手、开局打法统计。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./index.html?from=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "landscape",
+  "background_color": "#072c22",
+  "theme_color": "#0a3d2e",
+  "categories": ["games", "education"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "form_factor": "wide" }
+  ]
+}

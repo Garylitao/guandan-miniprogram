@@ -1,0 +1,60 @@
+<!-- 课程列表 -->
+<view class="wrap" wx:if="{{!cur}}">
+  <view class="card rc-head">
+    <view class="h1">规则课堂</view>
+    <view class="sub" style="margin-top:10rpx">把规则吃透再上桌。每课读完做两道题，打卡得 25 XP。</view>
+    <view class="progress" style="margin-top:20rpx">
+      <view class="bar" style="width:{{doneCount*12.5}}%"></view>
+    </view>
+    <view class="sub" style="margin-top:10rpx">已完成 {{doneCount}} / 8 课</view>
+  </view>
+
+  <view class="card rc-item" wx:for="{{list}}" wx:key="id" bindtap="open" data-id="{{item.id}}">
+    <view class="row-between">
+      <view class="row grow">
+        <view class="rc-no {{item.done?'ok':''}}">{{item.done?'✓':item.idx}}</view>
+        <view class="col grow">
+          <text class="rc-t">{{item.title}}</text>
+          <text class="sub">{{item.qn}} 道随堂题</text>
+        </view>
+      </view>
+      <text class="rc-arrow">›</text>
+    </view>
+  </view>
+  <view class="btn primary" style="margin-top:30rpx" bindtap="startPlay">学完就去实战 →</view>
+</view>
+
+<!-- 课程详情 -->
+<view class="wrap" wx:else>
+  <view class="card">
+    <view class="h1">{{cur.title}}</view>
+    <view class="divider"></view>
+    <view class="rc-p" wx:for="{{cur.body}}" wx:key="*this">{{item}}</view>
+  </view>
+
+  <view class="card">
+    <view class="h2">随堂测验</view>
+    <view class="qz" wx:for="{{cur.quiz}}" wx:key="i" wx:for-item="q">
+      <view class="qz-q">{{q.i+1}}. {{q.q}}</view>
+      <view class="qz-opt {{answers[q.i]===o.v?'sel':''}} {{submitted && o.v===q.answer?'right':''}} {{submitted && answers[q.i]===o.v && o.v!==q.answer?'wrong':''}}"
+            wx:for="{{q.options}}" wx:key="v" wx:for-item="o"
+            bindtap="pick" data-q="{{q.i}}" data-v="{{o.v}}">
+        <text class="qz-key">{{['A','B','C','D'][o.v]}}</text>
+        <text>{{o.t}}</text>
+      </view>
+      <view class="qz-exp" wx:if="{{submitted}}">
+        <text class="badge {{answers[q.i]===q.answer?'':'red'}}">{{answers[q.i]===q.answer?'答对了':'答错了'}}</text>
+        <text class="sub" style="display:block;margin-top:10rpx">解析：{{q.explain}}</text>
+      </view>
+    </view>
+
+    <view class="btn primary" wx:if="{{!submitted}}" bindtap="submit">提交答案</view>
+    <block wx:else>
+      <view class="qz-score">答对 {{rightCount}} / {{cur.quiz.length}} 题</view>
+      <view class="btn gold" bindtap="finishCourse" wx:if="{{!justDone}}">完成本课并打卡（+25 XP）</view>
+      <view class="badge gold" style="display:block;text-align:center;margin-top:16rpx" wx:else>本课已打卡 ✓</view>
+    </block>
+  </view>
+
+  <view class="btn ghost" style="margin-top:24rpx" bindtap="back">← 返回课程列表</view>
+</view>

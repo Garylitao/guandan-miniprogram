@@ -1,0 +1,14 @@
+# 依赖 / 缓存
+node_modules/
+.DS_Store
+*.log
+
+# 与项目无关的大文件（历史视频任务产物）
+web-demo/media/
+
+# A/B 测试的基线副本（由 miniprogram/core 复制而来，可按 skill 重建）
+tests/_baseline_core/
+tests/_baseline_core2/
+
+# 微信开发者工具私有配置（含个人信息，勿提交）
+project.private.config.json

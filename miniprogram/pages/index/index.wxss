@@ -1,0 +1,50 @@
+.hero {
+  background: linear-gradient(150deg, #0a6b4a 0%, #0aa06e 55%, #12b57e 100%);
+  border-radius: 24rpx; padding: 34rpx 30rpx 30rpx; color: #fff;
+  box-shadow: 0 12rpx 30rpx rgba(10, 107, 74, .28);
+}
+.hero .sub, .hero .hero-phone { color: rgba(255,255,255,.78); }
+.hero .badge { background: rgba(255,255,255,.2); color: #fff; }
+.hero .badge.gold { background: rgba(255,235,170,.28); color: #fff6d8; }
+.av {
+  width: 92rpx; height: 92rpx; border-radius: 26rpx; background: rgba(255,255,255,.22);
+  text-align: center; line-height: 92rpx; font-size: 42rpx; font-weight: 700; color: #fff;
+}
+.hero-name { font-size: 36rpx; font-weight: 700; }
+.hero-phone { font-size: 24rpx; }
+.hero-xp { margin-top: 26rpx; }
+.hero-xp .progress { background: rgba(255,255,255,.25); }
+.hero-xp .progress .bar { background: linear-gradient(90deg, #ffe89a, #ffd24d); }
+.hero-play { margin-top: 26rpx; }
+.hero-hint { margin-top: 16rpx; text-align: center; color: rgba(255,255,255,.82) !important; }
+
+.ladder { display: flex; justify-content: space-between; margin-top: 24rpx; }
+.lad-item { flex: 1; text-align: center; position: relative; }
+.lad-dot {
+  width: 56rpx; height: 56rpx; line-height: 56rpx; border-radius: 50%; margin: 0 auto 10rpx;
+  background: #eef0f4; color: #9aa3af; font-size: 26rpx; font-weight: 700;
+}
+.lad-item.done .lad-dot { background: rgba(10,160,110,.16); color: #0aa06e; }
+.lad-item.cur .lad-dot { background: #0aa06e; color: #fff; box-shadow: 0 6rpx 16rpx rgba(10,160,110,.4); }
+.lad-name { font-size: 22rpx; color: #6b7280; }
+.lad-item.cur .lad-name { color: #0aa06e; font-weight: 700; }
+.lad-xp { font-size: 20rpx; color: #b6bcc7; }
+
+.grid { display: flex; flex-wrap: wrap; margin: 20rpx -8rpx 0; }
+.grid-item {
+  width: calc(50% - 16rpx); margin: 8rpx; background: #fff; border-radius: 20rpx;
+  padding: 26rpx 22rpx; box-shadow: 0 4rpx 18rpx rgba(20,40,30,.06); box-sizing: border-box;
+}
+.grid-ico {
+  width: 68rpx; height: 68rpx; border-radius: 18rpx; text-align: center; line-height: 68rpx;
+  color: #fff; font-size: 32rpx; font-weight: 700; margin-bottom: 16rpx;
+}
+.g1 { background: linear-gradient(135deg,#3a8dde,#2f74bb); }
+.g2 { background: linear-gradient(135deg,#e8b93c,#cf9c0e); }
+.g3 { background: linear-gradient(135deg,#7c63e0,#5e46c4); }
+.g4 { background: linear-gradient(135deg,#0aa06e,#067a51); }
+.grid-t { font-size: 30rpx; font-weight: 700; margin-bottom: 6rpx; }
+
+.rec { display: flex; align-items: center; margin-top: 18rpx; }
+.rec-t { flex: 1; margin-left: 16rpx; font-size: 26rpx; }
+.foot-tip { text-align: center; margin: 40rpx 20rpx 60rpx; }

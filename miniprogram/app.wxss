@@ -1,0 +1,62 @@
+/* ============ 全局样式：掼蛋主题（牌桌绿 + 金） ============ */
+page {
+  --green: #0aa06e;
+  --green-dark: #05543b;
+  --gold: #d4a017;
+  --red: #d9382f;
+  --ink: #1c2331;
+  --sub: #6b7280;
+  --line: #e6e9ef;
+  --bg: #f2f4f7;
+  --card: #ffffff;
+  background: var(--bg);
+  font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  color: var(--ink);
+  font-size: 28rpx;
+}
+
+.wrap { padding: 24rpx; }
+.card {
+  background: var(--card);
+  border-radius: 20rpx;
+  padding: 28rpx;
+  box-shadow: 0 4rpx 18rpx rgba(20, 40, 30, 0.06);
+}
+.card + .card { margin-top: 20rpx; }
+
+.row { display: flex; align-items: center; }
+.row-between { display: flex; align-items: center; justify-content: space-between; }
+.col { display: flex; flex-direction: column; }
+.grow { flex: 1; min-width: 0; }
+.center { display: flex; align-items: center; justify-content: center; }
+
+.badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 4rpx 16rpx; border-radius: 999rpx; font-size: 22rpx;
+  background: rgba(10, 160, 110, 0.12); color: var(--green); font-weight: 600;
+}
+.badge.gold { background: rgba(212, 160, 23, 0.14); color: #9a7108; }
+.badge.red { background: rgba(217, 56, 47, 0.12); color: var(--red); }
+.badge.gray { background: #eef0f4; color: var(--sub); }
+
+.btn {
+  border-radius: 16rpx; padding: 22rpx 0; text-align: center;
+  font-size: 30rpx; font-weight: 600; line-height: 1.2;
+}
+.btn.primary { background: linear-gradient(135deg, #0aa06e, #08875c); color: #fff; }
+.btn.ghost { background: #fff; color: var(--ink); border: 2rpx solid var(--line); }
+.btn.gold { background: linear-gradient(135deg, #e8b93c, #cf9c0e); color: #46340a; }
+.btn.danger { background: #fff; color: var(--red); border: 2rpx solid rgba(217, 56, 47, 0.35); }
+.btn.disabled { opacity: 0.45; }
+.btn:active { transform: scale(0.98); }
+
+.h1 { font-size: 40rpx; font-weight: 700; }
+.h2 { font-size: 32rpx; font-weight: 700; }
+.sub { color: var(--sub); font-size: 24rpx; line-height: 1.6; }
+.divider { height: 2rpx; background: var(--line); margin: 20rpx 0; }
+.tag { display:inline-block; padding: 2rpx 14rpx; border-radius: 8rpx; font-size: 22rpx; background:#f0f2f6; color: var(--sub); margin-right: 10rpx;}
+
+.progress { height: 16rpx; border-radius: 999rpx; background: #e8ebf0; overflow: hidden; }
+.progress .bar { height: 100%; border-radius: 999rpx; background: linear-gradient(90deg, #0aa06e, #57d3a4); }
+
+.empty { text-align: center; color: var(--sub); padding: 60rpx 0; font-size: 26rpx; }

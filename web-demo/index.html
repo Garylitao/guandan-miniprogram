@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+
+<!-- 飞书容器 web-meta（官方文档原文：即使该网页不是一个网页应用，也能用它定制容器表现）。
+     只在飞书客户端 iOS/Android ≥ 5.15 生效，PC 端不支持；任何一条不生效时下面的
+     CSS 旋转兜底，两条路径表现一致。JSSDK 必须放在所有 meta 之后（官方要求）。
+       showNavBar=false      → 隐藏顶部导航栏（就是那条"掗蛋实战学堂·浏览器版 v13···"）→ 全屏
+       showNavLBarBtn=false  → 顺带把左上的返回箭头也隐藏
+       orientation=landscape → 强制横屏：让飞书容器真的转成横屏，不用歪头看
+     注：隐藏导航栏后 iOS 的状态栏会压在内容上（官方明说"iOS状态栏与内容视图重叠"），
+     所以下面用 env(safe-area-inset-*) 留了安全区；Android 状态栏在内容之上，不受影响。 -->
+<meta name="showNavBar" content="false" lk-config>
+<meta name="showNavLBarBtn" content="false" lk-config>
+<meta name="showNavRBarBtn" content="false" lk-config>
+<meta name="orientation" content="landscape" lk-config>
+
+<title>掼蛋实战学堂 · 推演版</title>
+
+<!-- ==================== PWA：让网页能"安装"成 App ====================
+     manifest 管应用名/图标/启动方式，sw.js 管离线缓存，两者齐了才叫 PWA。
+     装出来的图标点开是**全屏、无地址栏**的，观感和原生 App 一致；
+     而且不需要任何资质审核（不是小程序，也不是上架 App）。
+     限制：iOS 必须在 Safari 里「添加到主屏幕」（微信内置浏览器不支持安装），
+           Android 的 Chrome 会主动弹安装提示。 -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a3d2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="掼蛋学堂">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css?v=292">
+<script type="text/javascript" src="https://lf-scm-cn.feishucdn.com/lark/op/h5-js-sdk-1.5.48.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">掼</span>
+      <div class="brand-text">
+        <strong>掼蛋实战学堂</strong>
+        <small>浏览器版 · 与小程序共用同一套算牌引擎</small>
+      </div>
+    </div>
+
+    <div class="meta">
+      <div class="chip"><label>级牌</label><b id="m-level">2</b></div>
+      <div class="chip"><label>局数</label><b id="m-round">1</b></div>
+      <div class="chip"><label>本墩</label><b id="m-trick">1</b></div>
+      <div class="chip"><label>我方级</label><b id="m-myteam">2</b></div>
+      <div class="chip"><label>对方级</label><b id="m-oppteam">2</b></div>
+      <div class="chip"><label>决策准确率</label><b id="m-acc">—</b></div>
+    </div>
+
+    <div class="tools">
+      <label class="sel">
+        练习等级
+        <select id="sel-level"></select>
+      </label>
+      <label class="sel">
+        提示模式
+        <select id="sel-hint">
+          <option value="full">全程可看提示</option>
+          <option value="review">出牌后复盘</option>
+          <option value="off">无提示裸考</option>
+        </select>
+      </label>
+      <button class="btn ghost" id="btn-new">新开一局</button>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <!-- ==================== 牌桌 ==================== -->
+    <section class="table-wrap">
+      <div class="table" id="table">
+        <!-- 左侧三个理牌按钮：与右下三个主按钮同款同色、位置镜像（用户 2026-11-20） -->
+        <div class="left-sort" id="left-sort">
+          <button class="btn" id="btn-sort-power">按牌力理牌</button>
+          <button class="btn" id="btn-sort-size2">按大小理牌</button>
+        </div>
+
+        <div class="seat seat-top" id="seat-box-2">
+          <div class="seat-info" id="seat-info-2"></div>
+          <div class="played" id="played-2"></div>
+          <div class="passed-mark" id="passed-2"></div>
+        </div>
+
+        <div class="seat seat-left" id="seat-box-3">
+          <div class="seat-info" id="seat-info-3"></div>
+          <div class="played" id="played-3"></div>
+          <div class="passed-mark" id="passed-3"></div>
+        </div>
+
+        <div class="center">
+          <div class="center-status" id="center-status">准备开始</div>
+          <div class="center-play" id="center-play"></div>
+          <div class="center-note" id="center-note"></div>
+        </div>
+
+        <div class="seat seat-right" id="seat-box-1">
+          <div class="seat-info" id="seat-info-1"></div>
+          <div class="played" id="played-1"></div>
+          <div class="passed-mark" id="passed-1"></div>
+        </div>
+
+        <div class="me" id="seat-box-0">
+          <div class="played" id="played-0"></div>
+          <div class="passed-mark" id="passed-0"></div>
+          <div class="handbar">
+            <div class="hand-tools">
+              <button class="btn tiny on" id="btn-sort-type">牌型理牌</button>
+              <button class="btn tiny" id="btn-sort-rank">点数理牌</button>
+              <button class="btn tiny" id="btn-sort-size">大小理牌</button>
+              <button class="btn tiny ghost" id="btn-sort-reset">一键还原</button>
+              <span class="hint-text" id="drag-hint">点牌选中 · 按住拖动可手动理牌</span>
+            </div>
+            <div class="selected-info">已选 <b id="sel-count">0 张</b></div>
+          </div>
+          <div class="hand" id="hand"></div>
+        </div>
+
+        <!-- 一局结束：牌桌正中弹出，别藏在右栏底部（用户要求绿色高亮） -->
+        <div class="next-overlay" id="next-overlay">
+          <button class="btn next-cta" id="btn-next-cta">▶ 继续下一局</button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== 右侧面板 ==================== -->
+    <aside class="side" id="side-panel">
+      <div class="tabs">
+        <button class="tab active" data-tab="hint">方案</button>
+        <button class="tab" data-tab="mem">记牌</button>
+        <button class="tab" data-tab="review">复盘</button>
+        <button class="btn hint-tab" id="btn-hint">推荐</button>
+        <button class="btn" id="btn-sheet-close" title="收起推荐，自己选牌出">自己选牌 ✕</button>
+      </div>
+
+      <div class="panel active" id="panel-hint">
+        <div class="empty">点「看提示」，这里会列出所有可行方案、推荐指数和每一手的出牌理由。</div>
+      </div>
+      <div class="panel" id="panel-mem">
+        <div class="empty">开局后这里显示每个点数还剩几张、关键牌去向、三家残局牌型推断。</div>
+      </div>
+      <div class="panel" id="panel-review">
+        <div class="empty">每次出牌后，这里记录你这一步和 AI 最优方案的对照。</div>
+      </div>
+
+      <!-- 操作区：原来在左边牌桌下面（占掉 62px 纵向空间，手牌被压得很小）。
+           用户建议"横向够、纵向不够 → 把按钮搬到右栏"：
+           左边整列的高度全给牌桌和手牌，出牌/过牌做成右栏底部的两个大按钮。 -->
+      </aside>
+
+<div class="actionbar side-actions" id="actionbar">
+        <div class="turn-flag" id="turn-flag">—</div>
+        <div class="btn-row">
+          <button class="btn" id="btn-open-hint">推荐</button>
+          <button class="btn" id="btn-pass">过牌</button>
+          <button class="btn danger" id="btn-play">出牌</button>
+        </div>
+      </div>
+
+
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <div class="modal" id="modal">
+    <div class="modal-box">
+      <h3 id="modal-title"></h3>
+      <div id="modal-body"></div>
+      <button class="btn primary" id="modal-ok">知道了</button>
+    </div>
+  </div>
+
+  <!-- 「添加到桌面」引导：只在"能用但还没装"的时候出现；
+       装好了、或用户点过 × 之后就再也不出现（记在 localStorage）。 -->
+  <div class="pwa-tip" id="pwa-tip">
+    <div class="pwa-tip-txt" id="pwa-tip-txt">把这个练习装到桌面，点开就是全屏。</div>
+    <button class="btn tiny primary" id="pwa-install">装到桌面</button>
+    <button class="pwa-tip-x" id="pwa-tip-x" aria-label="关闭">×</button>
+  </div>
+
+</div>
+
+<script src="bundle.js?v=292"></script>
+<script src="app.js?v=292"></script>
+<script>
+/* ==================== PWA：注册 SW + 安装引导 ====================
+   ① SW 只在 https（或 localhost）下注册 —— 局域网 http 地址注册不了，静默跳过；
+   ② 引导分两种情况：Android/Chrome 有 beforeinstallprompt，能一键安装；
+      iOS Safari 没这个事件，只能教用户走「分享 → 添加到主屏幕」。 */
+(function () {
+  var tip = document.getElementById('pwa-tip');
+  var tipTxt = document.getElementById('pwa-tip-txt');
+  var installBtn = document.getElementById('pwa-install');
+  var closeBtn = document.getElementById('pwa-tip-x');
+  var KEY = 'gd_pwa_tip_closed';
+  var deferred = null;
+
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+           window.navigator.standalone === true;
+  }
+  function dismiss() {
+    if (tip) tip.classList.remove('on');
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+  }
+  function show(txt, withBtn) {
+    if (!tip || isStandalone()) return;                 // 已经装过就别烦用户
+    try { if (localStorage.getItem(KEY) === '1') return; } catch (e) {}
+    if (txt) tipTxt.textContent = txt;
+    installBtn.style.display = withBtn ? '' : 'none';
+    tip.classList.add('on');
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferred = e;
+    show('把这个练习装到桌面 —— 点开就是全屏，断网也能用。', true);
+  });
+  window.addEventListener('appinstalled', dismiss);
+
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      var ua = navigator.userAgent;
+      var isIOS = /iPad|iPhone|iPod/.test(ua) ||
+                  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var isSafari = isIOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+      if (isSafari) {
+        show('装到桌面：点底部中间的 ⤴ 分享 → 「添加到主屏幕」。之后点开就是全屏，没有地址栏。', false);
+      } else if (!deferred) {
+        show('装到桌面：点浏览器菜单 → 「添加到主屏幕」/「安装应用」。', false);
+      }
+    }, 1800);
+  });
+
+  if (installBtn) installBtn.addEventListener('click', function () {
+    if (!deferred) { dismiss(); return; }
+    deferred.prompt();
+    deferred.userChoice.then(function () { deferred = null; dismiss(); });
+  });
+  if (closeBtn) closeBtn.addEventListener('click', dismiss);
+
+  var okProto = location.protocol === 'https:' ||
+                location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if ('serviceWorker' in navigator && okProto) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* 注册失败不影响使用 */ });
+    });
+  }
+})();
+</script>
+</body>
+</html>

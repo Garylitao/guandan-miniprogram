@@ -1,0 +1,54 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/login/login",
+    "pages/table/table",
+    "pages/rules/rules",
+    "pages/forum/forum",
+    "pages/topic/topic",
+    "pages/ranking/ranking",
+    "pages/profile/profile"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#0a6b4a",
+    "navigationBarTitleText": "掼蛋实战学堂",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f2f4f7"
+  },
+  "tabBar": {
+    "color": "#9aa3af",
+    "selectedColor": "#0aa06e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "学堂",
+        "iconPath": "images/tab_table.png",
+        "selectedIconPath": "images/tab_table_on.png"
+      },
+      {
+        "pagePath": "pages/forum/forum",
+        "text": "论坛",
+        "iconPath": "images/tab_forum.png",
+        "selectedIconPath": "images/tab_forum_on.png"
+      },
+      {
+        "pagePath": "pages/ranking/ranking",
+        "text": "排行",
+        "iconPath": "images/tab_rank.png",
+        "selectedIconPath": "images/tab_rank_on.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的",
+        "iconPath": "images/tab_me.png",
+        "selectedIconPath": "images/tab_me_on.png"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json",
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents"
+}

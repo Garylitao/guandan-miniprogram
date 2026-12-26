@@ -1,0 +1,83 @@
+<view class="wrap" wx:if="{{user}}">
+
+  <!-- 等级与进度 -->
+  <view class="hero">
+    <view class="row-between">
+      <view class="row">
+        <view class="av">{{user.avatarText}}</view>
+        <view class="col" style="margin-left:20rpx">
+          <text class="hero-name">{{user.nickname}}</text>
+          <text class="hero-phone">{{user.phone}}</text>
+        </view>
+      </view>
+      <view class="badge {{level.id>=5?'gold':''}}">{{level.alias}} · {{level.name}}</view>
+    </view>
+
+    <view class="hero-xp">
+      <view class="row-between">
+        <text class="sub">经验 {{user.xp}} XP</text>
+        <text class="sub" wx:if="{{next.next}}">距「{{next.next.name}}」还差 {{next.xpGap}} XP</text>
+        <text class="sub" wx:else>已达最高等级</text>
+      </view>
+      <view class="progress" style="margin-top:12rpx"><view class="bar" style="width:{{next.progress}}%"></view></view>
+    </view>
+
+    <view id="btn-play-now" class="btn gold hero-play" bindtap="goTable">
+      继续「{{level.name}}」实战练习 →
+    </view>
+    <view class="sub hero-hint">{{hintCn}}</view>
+  </view>
+
+  <!-- 六等级阶梯 -->
+  <view class="card">
+    <view class="row-between">
+      <text class="h2">学习等级</text>
+      <text class="sub">已修 {{courseDone}} / 8 课</text>
+    </view>
+    <view class="ladder">
+      <view class="lad-item {{item.state}}" wx:for="{{ladder}}" wx:key="id">
+        <view class="lad-dot">{{item.state==='done'?'✓':item.id}}</view>
+        <view class="lad-name">{{item.name}}</view>
+        <view class="lad-xp">{{item.xp}}</view>
+      </view>
+    </view>
+    <view class="divider"></view>
+    <view class="sub">注册即为小白，每升一级解锁更强的电脑对手与更少的提示。白银起提示减半，黄金起只在出牌后复盘。</view>
+  </view>
+
+  <!-- 功能入口 -->
+  <view class="grid">
+    <view class="grid-item" bindtap="goRules">
+      <view class="grid-ico g1">课</view>
+      <view class="grid-t">规则课堂</view>
+      <view class="sub">8 课图文 + 随堂测验</view>
+    </view>
+    <view class="grid-item" bindtap="goRank">
+      <view class="grid-ico g2">榜</view>
+      <view class="grid-t">排行榜</view>
+      <view class="sub">我的名次 {{rank.xp}} / {{rank.total}}</view>
+    </view>
+    <view class="grid-item" bindtap="goForum">
+      <view class="grid-ico g3">坛</view>
+      <view class="grid-t">牌友论坛</view>
+      <view class="sub">提问 · 复盘 · 点赞回复</view>
+    </view>
+    <view class="grid-item" bindtap="goTable">
+      <view class="grid-ico g4">战</view>
+      <view class="grid-t">实战牌桌</view>
+      <view class="sub">出牌理由 + 方案排名</view>
+    </view>
+  </view>
+
+  <!-- 最近战绩 -->
+  <view class="card" wx:if="{{recent.length}}">
+    <view class="h2">最近战绩</view>
+    <view class="rec" wx:for="{{recent}}" wx:key="time">
+      <view class="badge {{item.win?'':'gray'}}">{{item.win?'本队头游':'未拿头游'}}</view>
+      <text class="rec-t">升 {{item.step}} 级 · 决策准确率 {{item.acc}}%</text>
+      <text class="sub">{{item.time}}</text>
+    </view>
+  </view>
+
+  <view class="sub foot-tip">每一步出牌都会给出中文理由与方案排名，练的是判断力，不是运气。</view>
+</view>

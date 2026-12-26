@@ -1,0 +1,23 @@
+.pf-head { background: linear-gradient(150deg,#0a6b4a,#0aa06e); color:#fff; }
+.pf-head .sub { color: rgba(255,255,255,.78); }
+.pf-head .badge.gold { background: rgba(255,235,170,.28); color:#fff6d8; }
+.pf-head .progress { background: rgba(255,255,255,.24); }
+.pf-head .progress .bar { background: linear-gradient(90deg,#ffe89a,#ffd24d); }
+.pf-av {
+  width: 104rpx; height: 104rpx; border-radius: 30rpx; background: rgba(255,255,255,.22);
+  text-align:center; line-height:104rpx; font-size: 46rpx; font-weight:800; margin-right: 22rpx;
+}
+.pf-name { font-size: 36rpx; font-weight: 700; }
+.pf-phone { font-size: 24rpx; }
+.pf-hint { margin-top: 18rpx; }
+.pf-grid { display:flex; flex-wrap: wrap; margin-top: 16rpx; }
+.pf-cell { width: 33.33%; padding: 18rpx 0; text-align:center; }
+.pf-v { font-size: 36rpx; font-weight: 700; color:#0aa06e; display:block; }
+.pf-rank { display:flex; justify-content: space-between; padding: 20rpx 0; border-bottom: 2rpx solid #f2f4f7; }
+.pf-rank:last-child { border-bottom:none; }
+.pf-rank-n { font-size: 27rpx; }
+.pf-rank-v { font-size: 27rpx; font-weight: 600; color:#0aa06e; }
+.pf-h { display:flex; align-items:center; padding: 22rpx 0; border-bottom: 2rpx solid #f2f4f7; }
+.pf-h:last-child { border-bottom:none; }
+.pf-xp { font-size: 28rpx; font-weight:700; color:#d4a017; }
+.foot { text-align:center; margin: 30rpx 20rpx 60rpx; }

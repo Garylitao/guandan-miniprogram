@@ -1,0 +1,1546 @@
+/**
+ * ⚠️ 测试基线，不是生产代码 —— A/B 对照用（单张喂牌惩罚未按点数分级的版本）。
+ */
+/**
+ * ai.js — 掼蛋智能引擎：手牌分解、候选出牌生成、方案评分、中文理由生成、最优方案排名
+ * 纯逻辑，不依赖 wx。可在小程序 / node / 浏览器复用。
+ */
+'use strict';
+
+var C = require('./cards');
+var MIND = require('./mind');
+var SOLVER = require('./solver');
+var R = require('./rules');
+
+// ============================================================
+// 一、手牌分解：估算"还要出几手才能走完"
+// ============================================================
+
+/** 从 rank 计数表里抽掉一组牌 */
+/**
+ * 把手牌拆成尽量少的"手数"。返回 { groups:[{type,ranks,cards}], turns, bombCount }
+ * 策略（贪心，按优先级）：天王炸/炸弹 → 钢板 → 三连对 → 顺子 → 三张 → 对子 → 单张，
+ * 并用逢人配（万能牌）去补炸弹 / 顺子 / 对子。
+ */
+function decompose(hand, level) {
+  var rankMap = {};   // rank -> [cards]
+  var wilds = [];
+  for (var i = 0; i < hand.length; i++) {
+    var c = hand[i];
+    if (C.isWild(c, level)) { wilds.push(c); continue; }
+    if (!rankMap[c.r]) rankMap[c.r] = [];
+    rankMap[c.r].push(c);
+  }
+  var counts = {};
+  for (var r in rankMap) counts[r] = rankMap[r].length;
+
+  var groups = [];
+  var wildLeft = wilds.length;
+  var wildPool = wilds.slice();
+
+  function pull(r, n) {
+    var got = rankMap[r].splice(0, n);
+    counts[r] -= n;
+    if (counts[r] <= 0) delete counts[r];
+    return got;
+  }
+  function takeWild(n) {
+    var got = [];
+    for (var k = 0; k < n && wildPool.length; k++) { got.push(wildPool.shift()); wildLeft--; }
+    return got;
+  }
+
+  // --- 1. 天然炸弹（4 张及以上同点，**不花配牌**）---
+  // 旧版在这里就拿配牌把 4 张补成 5 张、把三张补成炸弹：三张本来就是 1 手，
+  // 补成炸弹还是 1 手 —— **一手都不省**，却把配牌吃掉了，导致后面合成
+  // 顺子/钢板时没得用。配牌的升级留到连续型之后再谈。
+  var bombRanks = Object.keys(counts).map(Number).filter(function (r) { return r <= 14; });
+  bombRanks.sort(function (a, b) { return counts[b] - counts[a]; });
+  for (var bi = 0; bi < bombRanks.length; bi++) {
+    var br = bombRanks[bi];
+    if (counts[br] === undefined) continue;
+    var have = counts[br];
+    if (have >= 4) {
+      var cs = pull(br, have);
+      groups.push({ type: 'bomb', len: cs.length, ranks: [br], cards: cs });
+    }
+  }
+
+  // --- 2. 连续型牌组：钢板 / 三连对 / 顺子 ---
+  // 通用连续组提取：need=每组张数, groups=连续组数
+  // 连续组提取 —— **会用万能牌补缺**。
+  // 这是"减少手数"的主要来源：4 张散牌 + 1 张配牌 = 一手顺子，直接省 3 手。
+  // 旧版只认自然张数（counts < need 就跳过），配牌**永远补不了**连续型，
+  // 那笔收益从来没吃到过（实测 85.4% 带配手牌比最优多 1.65 手）。
+  // 反复提取，每轮优先选"花配牌最少"的起手点（把配牌省给更需要的地方）。
+  function extractSeq(need, k) {
+    for (var round = 0; round < 6; round++) {
+      var best = null, bestY = 0, bestWild = 99;
+      for (var s = 3; s + k - 1 <= 14; s++) {
+        var needWild = 0;
+        for (var t = 0; t < k; t++) {
+          var hv = counts[s + t] || 0;
+          if (hv < need) needWild += (need - hv);
+        }
+        if (needWild > wildPool.length) continue;
+        // 收益：这 need*k 张牌若不成组至少要占 (张数-配牌数) 手，成组后只占 1 手
+        var y = (need * k - needWild) - 1;
+        if (y <= 0) continue;
+        if (needWild < bestWild || (needWild === bestWild && y > bestY)) {
+          best = s; bestY = y; bestWild = needWild;
+        }
+      }
+      if (best === null) return;
+      var cards2 = [];
+      for (var t2 = 0; t2 < k; t2++) {
+        var r2 = best + t2;
+        var nat = Math.min(counts[r2] || 0, need);
+        if (nat > 0) cards2 = cards2.concat(pull(r2, nat));
+        var deficit = need - nat;
+        if (deficit > 0) cards2 = cards2.concat(takeWild(deficit));
+      }
+      groups.push({
+        type: need === 3 && k === 2 ? 'plate' : (need === 2 && k === 3 ? 'tube' : 'straight'),
+        len: need * k, ranks: [best, best + k - 1], cards: cards2, wild: bestWild
+      });
+    }
+  }
+  extractSeq(3, 2);   // 钢板
+  extractSeq(2, 3);   // 三连对
+  extractSeq(1, 5);   // 顺子
+
+  // --- 2.5 连续型挑完，剩下的配牌才拿来升级炸弹（3 张+配=4 炸；4 张+配=5 炸）---
+  // 放在连续型之后：三张补成炸弹不省手数，但合成顺子/钢板省手数，所以配牌先给后者。
+  if (wildPool.length) {
+    var upRanks = Object.keys(counts).map(Number).filter(function (r) { return r <= 14; });
+    upRanks.sort(function (a, b) { return counts[b] - counts[a]; });
+    for (var ui = 0; ui < upRanks.length && wildPool.length; ui++) {
+      var ur = upRanks[ui];
+      var uh = counts[ur] || 0;
+      if (uh === 3) {
+        var uw = takeWild(1);
+        groups.push({ type: 'bomb', len: 4, ranks: [ur], cards: pull(ur, 3).concat(uw), wild: 1 });
+      } else if (uh === 4) {
+        var uw2 = takeWild(1);
+        groups.push({ type: 'bomb', len: 5, ranks: [ur], cards: pull(ur, 4).concat(uw2), wild: 1 });
+      }
+    }
+  }
+
+  // --- 3. 三张 / 对子 / 单张 ---
+  var rest = Object.keys(counts).map(Number);
+  var triples = [], pairs = [], singles = [];
+  for (var ri = 0; ri < rest.length; ri++) {
+    var rr = rest[ri];
+    if ((counts[rr] || 0) >= 3) triples.push(rr);
+    else if (counts[rr] === 2) pairs.push(rr);
+  }
+  for (var ti = 0; ti < triples.length; ti++) {
+    groups.push({ type: 'triple', len: 3, ranks: [triples[ti]], cards: pull(triples[ti], 3) });
+  }
+  // 旧版这里有个"万能牌补对子"：单张 + 配牌 = 对子。
+  // 单张是 1 手、对子也是 1 手 —— **一手都不省**，纯浪费配牌，已删除。
+  var restRanks = Object.keys(counts).map(Number);
+  for (var pi = 0; pi < restRanks.length; pi++) {
+    var p = restRanks[pi];
+    if ((counts[p] || 0) === 2) groups.push({ type: 'pair', len: 2, ranks: [p], cards: pull(p, 2) });
+  }
+  restRanks = Object.keys(counts).map(Number);
+  for (var si2 = 0; si2 < restRanks.length; si2++) {
+    var sv = restRanks[si2];
+    while ((counts[sv] || 0) > 0) groups.push({ type: 'single', len: 1, ranks: [sv], cards: pull(sv, 1) });
+  }
+  while (wildPool.length) {
+    groups.push({ type: 'single', len: 1, ranks: [level], cards: [wildPool.shift()], wild: 1 });
+  }
+
+  // --- 4. 对子挂到三张上（组成三带二，少一手） ---
+  var tripleGroups = groups.filter(function (g) { return g.type === 'triple'; });
+  var pairGroups = groups.filter(function (g) { return g.type === 'pair'; });
+  for (var ai = 0; ai < tripleGroups.length && ai < pairGroups.length; ai++) {
+    var tg = tripleGroups[ai], pg = pairGroups[ai];
+    tg.type = 'fullhouse';
+    tg.len = 5;
+    tg.pairCards = pg.cards;
+    tg.fhCards = tg.cards.concat(pg.cards);
+    pg.absorbed = true;
+  }
+  groups = groups.filter(function (g) { return !g.absorbed; });
+
+  var bombs = groups.filter(function (g) { return g.type === 'bomb'; }).length;
+  return { groups: groups, turns: groups.length, bombCount: bombs, wildHanded: wilds.length - wildLeft };
+}
+
+// ============================================================
+// 二、候选出牌生成
+// ============================================================
+
+function rankBuckets(hand, level) {
+  var m = {};
+  for (var i = 0; i < hand.length; i++) {
+    var c = hand[i];
+    if (C.isWild(c, level)) continue;       // 万能牌单独处理
+    if (!m[c.r]) m[c.r] = [];
+    m[c.r].push(c);
+  }
+  return m;
+}
+
+/**
+ * 生成所有候选出牌。
+ * @param hand  手牌
+ * @param level 当前级牌
+ * @param req   需要压过的牌型（null = 本轮首出）
+ */
+function candidates(hand, level, req) {
+  var out = [];
+  var seen = {};
+  function add(cards) {
+    if (!cards || !cards.length) return;
+    var ids = cards.map(function (c) { return c.id; }).sort().join(',');
+    if (seen[ids]) return;
+    var info = R.bestAnalyze(cards, level);
+    if (!info) return;                                  // 非法牌型直接丢
+    if (req && !R.canBeat(info, req.info || req, level)) return;
+    seen[ids] = 1;
+    out.push({ cards: cards, info: info });
+  }
+
+  var b = rankBuckets(hand, level);
+  var ranks = Object.keys(b).map(Number).sort(function (x, y) { return x - y; });
+  var wilds = hand.filter(function (c) { return C.isWild(c, level); });
+
+  // ---- 同点数组合 ----
+  for (var i = 0; i < ranks.length; i++) {
+    var r = ranks[i], arr = b[r];
+    for (var k = 1; k <= arr.length; k++) add(arr.slice(0, k));
+    // 万能牌补齐
+    for (var w = 1; w <= wilds.length; w++) add(arr.slice(0, Math.min(arr.length, 4 - w)).concat(wilds.slice(0, w)));
+  }
+  // 万能牌单独出
+  for (var ws = 1; ws <= wilds.length; ws++) add(wilds.slice(0, ws));
+
+  // ---- 五张顺子 / 同花顺 ----
+  for (var s = 3; s <= 10; s++) {
+    var seq = [], ok = true;
+    for (var t = 0; t < 5; t++) { if (!b[s + t]) { ok = false; break; } seq.push(b[s + t][0]); }
+    if (ok) add(seq);
+    // 缺 1 张用万能牌补
+    if (!ok && wilds.length) {
+      var miss = [], seq2 = [];
+      for (var t2 = 0; t2 < 5; t2++) { if (b[s + t2]) seq2.push(b[s + t2][0]); else miss.push(s + t2); }
+      if (miss.length === 1 && wilds.length >= 1) add(seq2.concat([wilds[0]]));
+    }
+    // 同花顺（含万能牌）
+    addFlush(s);
+  }
+  function addFlush(start) {
+    for (var su = 0; su < 4; su++) {
+      var picked = [], need = [];
+      for (var t = 0; t < 5; t++) {
+        var rr = start + t, pool = b[rr] || [];
+        var hit = null;
+        for (var p = 0; p < pool.length; p++) if (pool[p].s === su) { hit = pool[p]; break; }
+        if (hit) picked.push(hit); else need.push(rr);
+      }
+      if (need.length === 0) { if (picked.length === 5) add(picked); }
+      else if (need.length <= wilds.length) add(picked.concat(wilds.slice(0, need.length)));
+    }
+  }
+
+  // ---- 三连对 / 钢板（含万能牌补）----
+  for (var st = 3; st + 2 <= 14; st++) {
+    var tube = [], tubeNeed = 0;
+    for (var t3 = 0; t3 < 3; t3++) {
+      var pool3 = b[st + t3] || [];
+      if (pool3.length >= 2) tube = tube.concat(pool3.slice(0, 2));
+      else { tube = tube.concat(pool3.slice(0, pool3.length)); tubeNeed += 2 - pool3.length; }
+    }
+    if (tubeNeed <= wilds.length) add(tube.concat(wilds.slice(0, tubeNeed)));
+  }
+  for (var sp = 3; sp + 1 <= 14; sp++) {
+    var plate = [], plateNeed = 0;
+    for (var t4 = 0; t4 < 2; t4++) {
+      var pool4 = b[sp + t4] || [];
+      if (pool4.length >= 3) plate = plate.concat(pool4.slice(0, 3));
+      else { plate = plate.concat(pool4.slice(0, pool4.length)); plateNeed += 3 - pool4.length; }
+    }
+    if (plateNeed <= wilds.length) add(plate.concat(wilds.slice(0, plateNeed)));
+  }
+
+  // ---- 三带二 ----
+  var pairs = ranks.filter(function (x) { return b[x].length >= 2; });
+  var triples = ranks.filter(function (x) { return b[x].length >= 3; });
+  for (var ti = 0; ti < triples.length; ti++) {
+    for (var pj = 0; pj < pairs.length; pj++) {
+      if (pairs[pj] === triples[ti]) continue;
+      add(b[triples[ti]].slice(0, 3).concat(b[pairs[pj]].slice(0, 2)));
+      break;   // 每个三张只配最小的对子，控制候选数量
+    }
+  }
+
+  return out;
+}
+
+/** 生成"能压过 req 的炸弹"清单 */
+function bombsOf(hand, level, req) {
+  return candidates(hand, level, req).filter(function (o) { return R.isBombMove(o.info); });
+}
+
+// ============================================================
+// 三、方案评分 + 中文理由
+// ============================================================
+
+var W = {
+  winNow: 100000,      // 直接出完
+  turns: 120,          // 每多一手
+  turnsSaved: 55,      // 每减少一手
+  breakBomb: -900,
+  breakTriple: -240,
+  breakPair: -110,
+  breakSeq: -150,
+  breakFullhouse: -260,
+  powerCost: -7,
+  keepControl: 55,
+  hitPartner: -520,
+  // ---- 读牌相关权重：全部 0，**故意不参与打分** ----
+  // 初版 readLock 900 / readPartial 340 让镜像对局 -50.6%（t=-13.71）：
+  // 引擎已有 `(1 - prob) * 110` 且 prob 已含读牌修正，重复计分会淹没成本项。
+  // 读牌结论的价值在"说清依据"，不在改排序 —— 保留字段只为兼容，别再赋值。
+  readLock: 0,
+  readPartial: 0,
+  feedMate: 0,
+  feedMateBlock: 0,
+  blockOpp: 260,
+  wasteBoss: -180,
+  longShed: 22,
+  threeCardCost: -40,
+  keepBomb: -520,      // 中前期乱动炸弹
+  passBase: 0
+};
+
+/** 统计绝对控制牌：大王/小王/炸弹/级牌(对) */
+function controlCards(hand, level) {
+  var n = 0;
+  for (var i = 0; i < hand.length; i++) if (hand[i].r >= 15) n++;
+  var b = rankBuckets(hand, level);
+  for (var r in b) if (b[r].length >= 4 && +r <= 14) n += 2;
+  for (var r2 in b) if (+r2 === level && b[r2].length >= 2) n += 1;
+  return n;
+}
+
+function teammateOf(seat) { return (seat + 2) % 4; }
+function teamOf(seat) { return seat % 2; }
+
+/**
+ * 估算"对手能压过这手牌的概率"（粗估，用于教学提示）
+ */
+function beatProbability(move, unseen, oppSizes, level) {
+  if (!move) return 0;
+  var need = 0, total = unseen.length;
+  if (total === 0) return 0;
+  var higher = 0;
+  for (var i = 0; i < unseen.length; i++) {
+    var c = unseen[i];
+    if (R.isBombMove(move)) { if (c.r >= 15) higher++; continue; }
+    if (C.singleValue(c, level) > move.value) higher++;
+  }
+  if (R.isBombMove(move)) {
+    // 大炸弹的可能性：估个低概率
+    return move.len >= 6 ? 0.03 : (move.type === 'joker_bomb' ? 0 : 0.08);
+  }
+  need = higher;
+  if (move.type === 'pair') need = Math.floor(higher / 2);
+  if (move.type === 'triple') need = Math.floor(higher / 3);
+  if (move.type === 'straight' || move.type === 'flush_straight' || move.type === 'tube') need = Math.floor(higher / 5);
+  var pAny = 1;
+  for (var k = 0; k < oppSizes.length; k++) {
+    var n = oppSizes[k];
+    var p = 1 - Math.pow(1 - Math.min(0.95, need / total), Math.max(1, n));
+    if (R.isBombMove(move)) p = Math.min(p, 0.10);
+    pAny *= (1 - p);
+  }
+  return Math.max(0, Math.min(1, 1 - pAny));
+}
+
+/**
+ * 评估单个方案 —— 理由 = 记牌 → 读牌 → 算牌 → 战术 → 结构 的完整推断链
+ * @param opt  { cards, info } 或 { pass:true }
+ * @param ctx  { hand, level, seat, table, hands, finished, unseen, isFirstOut, M }
+ * @returns { score, reasons:[string], tags:[], prob, turnsAfter, delta, breakdown }
+ */
+
+/** ① 记牌：这手牌相关的点数，外面还剩多少（优先报稀缺 / 断张，别堆流水账） */
+function edFacts(M, info) {
+  var rare = [], dead = [], ranks = {};
+  if (info.ranks) for (var i = 0; i < info.ranks.length; i++) ranks[info.ranks[i]] = 1;
+  for (var r in ranks) {
+    var rr = +r;
+    var t = M.total[rr] || 0, pl = M.playedCnt[rr] || 0, mi = M.myCnt[rr] || 0, o = M.outsideAll[rr] || 0;
+    if (o === 0) dead.push(rankText(rr) + '（已出 ' + pl + '/' + t + ' 张，外面一张不剩）');
+    else if (o <= 2) rare.push(rankText(rr) + '（外面只剩 ' + o + ' 张）');
+  }
+  var keys = MIND.keyReport(M);
+  for (var k = 0; k < keys.length; k++) {
+    var e = keys[k];
+    if (ranks[e.r]) continue;
+    if (e.outside === 0) dead.push(e.name + '（' + e.total + ' 张全打完了）');
+    else if (e.played >= e.total - 1) rare.push(e.name + '（外面只剩 ' + e.outside + ' 张）');
+  }
+  var bo = MIND.bigOutside(M);
+  var out = [];
+  out.push('记牌：外面共 ' + M.N + ' 张未见牌，其中大牌（王/级牌/A）还有 ' + bo.total + ' 张 = 王 ' + bo.joker + ' + 级牌 ' + bo.level + ' + A ' + bo.ace);
+  if (dead.length) out.push('断张：' + dead.slice(0, 3).join('、') + ' → 这些点数谁都没有了，相关牌型已经做不出来');
+  if (rare.length) out.push('记牌：稀缺牌 ' + rare.slice(0, 3).join('、'));
+  return out;
+}
+
+/**
+ * ② 读牌：从"谁在什么牌上过掉"反推他缺什么。
+ *
+ * 用户要求这里说人话、有画面感 —— 不要写"存在阻塞"这种术语，要写成
+ * "你出单张时 下家① 没接 → 他单牌这一路多半是空的，压不住你"。
+ * 只留最有说服力的两条，其余交给算牌层。
+ */
+function edReads(M, info, ctx) {
+  var out = [];
+  var ty = function (t) { return C.TYPE_CN[t] || t; };
+  var holdPct = Math.round(M.hold * 100);
+
+  // ① 本墩已经过牌的：规则上本墩不会再出，这墩等于出局
+  var dead = [];
+  for (var i = 0; i < M.others.length; i++) {
+    if (M.passed.indexOf(M.others[i]) >= 0) dead.push(seatName(M.others[i]));
+  }
+  if (dead.length) {
+    out.push('读牌：' + dead.join('、') + ' 这墩已经过牌 → 不会再压你，可以放心甩');
+  }
+
+  // ② 之前连更大的同型牌都没接 → 这一路他是空的（信息量最大的一条）
+  if (info) {
+    for (var j = 0; j < M.others.length; j++) {
+      var s2 = M.others[j];
+      if (M.passed.indexOf(s2) >= 0) continue;
+      if (MIND.passBlocked(M, s2, info) === null) continue;
+      out.push('读牌：你之前出更强的' + ty(info.type) + '时，' + seatName(s2)
+        + ' 没接 → 他' + ty(info.type) + '这一路多半是空的，压不住你（只剩 ' + holdPct + '% 可能在藏）');
+    }
+  }
+
+  // ③ 抢到发牌权就首出什么，等于亮底牌
+  for (var q = 0; q < M.others.length; q++) {
+    var s3 = M.others[q];
+    var leads = (M.leads && M.leads[s3]) || [];
+    if (!leads.length) continue;
+    var last = leads[leads.length - 1];
+    if (last.trickNo <= 1) continue;                 // 只讲已经打出来的信息
+    out.push('读牌：' + seatName(s3) + ' 抢到发牌权就首出' + ty(last.type)
+      + ' → 行家首出就是亮底牌，这一路通常是他手上最多的牌型');
+  }
+
+  // ④ 反复过牌却不出货 → 手上偏散偏小
+  for (var w = 0; w < M.others.length; w++) {
+    var s4 = M.others[w];
+    var d4 = (M.declined && M.declined[s4]) || [];
+    var hard = 0;
+    for (var y = 0; y < d4.length; y++) if (!d4[y].soft) hard++;
+    if (hard >= 3 && (M.hands[s4] || []).length >= 8) {
+      out.push('读牌：' + seatName(s4) + ' 已经连着过掉 ' + hard + ' 手都没接 → 他手上偏散偏小，正等着你送小的过去');
+    }
+  }
+
+  return out.slice(0, 2);
+}
+
+/**
+ * 理由精炼：用户要求"字数少、精炼"。
+ * 各层（记牌/读牌/算牌/残局/战术/送牌/名次/结构/代价）加在一起会堆到十条，
+ * 手机上读不动，所以要砍。
+ *
+ * 关键：**砍的是通用描述，不是可执行的战术**。
+ * 一开始把"算牌/推演"排在前面，结果"送对家走 / 名次 / 竞争对手只剩 1 张"
+ * 这些最该看的话被挤掉了（测试直接挂 7 条）。所以战术层优先级最高，
+ * 泛泛的概率描述（算牌）和被推演复述的内容（推演）排最后。
+ * 排完序后仍还原成原来的叙述顺序：先结论、再依据。
+ */
+var R_PRI = ['送对家走', '分工', '名次', '废局', '送牌', '炸弹', '失控', '读牌',
+  '结论', '残局', '战术', '算牌', '推演', '结构', '代价',
+  '局势'];   // 「都可能压」这种低信息量的放最后，预算不够就先剪它
+function pruneReasons(rs, max) {
+  if (rs.length <= max) return rs;
+  var arr = [];
+  for (var i = 0; i < rs.length; i++) arr.push({ t: rs[i], i: i });
+  arr.sort(function (a, b) {
+    var pa = R_PRI.indexOf(String(a.t).split('：')[0]);
+    var pb = R_PRI.indexOf(String(b.t).split('：')[0]);
+    if (pa < 0) pa = 50;
+    if (pb < 0) pb = 50;
+    return pa - pb || a.i - b.i;
+  });
+  arr = arr.slice(0, max);
+  arr.sort(function (a, b) { return a.i - b.i; });
+  var out = [];
+  for (var k = 0; k < arr.length; k++) out.push(arr[k].t);
+  return out;
+}
+
+/** ③ 算牌：未见牌随机分配 → 被压概率 / 压制代价（开局中局看代价，残局看概率） */
+function edCalc(M, info, bd) {
+  var out = [];
+  var pc = function (x) { return Math.round(x * 100) + '%'; };
+  var live = 0, liveBig = 0, liveSmall = 0;
+  for (var i = 0; i < M.others.length; i++) {
+    var s = M.others[i];
+    if (M.passed.indexOf(s) >= 0) continue;
+    var n = (M.hands[s] || []).length;
+    if (n <= 0) continue;
+    live++;
+    if (n > 10) liveBig++; else liveSmall++;
+  }
+  var cost = MIND.beatCost(M, info);
+
+  // 用户：「刚出牌的时候…也不用概率」。开局三家都还有二十来张，谁都能压，
+  // 报个"被压概率 100%"没有任何指导意义 —— 这段只讲结构和压制代价。
+  var earlyPhase = (M.N > 70);
+  if (earlyPhase) {
+    out.push('算牌：三家都还有二十来张，这会儿比的是**结构**和**代价** —— 这手压制代价' + cost.text +
+      (cost.tier <= 1 ? ' → 太低，对方乐意压掉你这手' : cost.tier >= 3 ? ' → 够高，能逼出大牌甚至炸弹' : ' → 中等，可以接受'));
+  } else if (liveSmall > 0 || liveBig === 0) {
+    // 残局：被压概率终于有区分度了
+    out.push('算牌：把外面 ' + M.N + ' 张未见牌按随机分配算，这手被压概率 ' + pc(bd.total)
+      + '（同型牌压 ' + pc(bd.same) + ' + 只能靠炸弹压 ' + pc(bd.bomb) + '）');
+    if (bd.bomb >= 0.25) out.push('炸弹：有 ' + pc(bd.bomb) + ' 的概率对方要动炸弹才压得住 → 这手能"逼炸"，把对方火力钓出来');
+  } else {
+    // 开局 / 中局：三家都还有十几二十张，任何一手都能被压，此时看"压制代价"和"牌力账"
+    // 这两条合成一条：分开推会占掉两个理由名额，把"压制代价（含炸弹判断）"
+    // 这种真有用的信息挤出预算（实测 pass_decision_test 因此挂过）。
+    out.push('算牌：开局中局都会被压（' + pc(bd.total) + '）· 压制代价 ' + cost.text +
+      (cost.tier <= 1 ? ' → 太低，对方乐意压掉你这手' : cost.tier >= 3 ? ' → 够高，能逼出大牌甚至炸弹' : ' → 中等，可以接受'));
+    var bg = MIND.beaterGroups(M, info);
+    if (bg && info.len > 1) out.push('算牌：外面还有 ' + bg.ranks + ' 个点数（合计 ' + bg.groups + ' 组）的同类牌型能压过这手，属于' + (bg.ranks >= 6 ? '常见牌路，别指望吃住，只能当探路' : '牌路不多，吃住的希望不小'));
+  }
+
+  // 这手用掉了自己多少大牌（牌力账的另一半）
+  var spent = 0;
+  for (var c = 0; c < info.ranks.length; c++) {
+    var sv = M.sv[info.ranks[c]] || 0;
+    if (sv >= 15) spent += 3; else if (sv >= 13) spent += 2; else if (sv >= 12) spent += 1;
+  }
+  if (spent > 0) out.push('算牌：用掉 ' + spent + ' 点牌力账（王3/级2/A1），控制力 ' + M.controlMine + ' → 剩 ' + Math.max(0, M.controlMine - spent));
+  return out;
+}
+
+// =====================================================================
+// 超几何：某个具体对手拿到指定点数 k 张的概率
+// =====================================================================
+var _lgCache = [0, 0];
+function logFact(n) {
+  if (_lgCache[n] !== undefined) return _lgCache[n];
+  for (var i = _lgCache.length; i <= n; i++) _lgCache[i] = _lgCache[i - 1] + Math.log(i);
+  return _lgCache[n];
+}
+function logComb(n, k) {
+  if (k < 0 || k > n) return -Infinity;
+  return logFact(n) - logFact(k) - logFact(n - k);
+}
+
+/**
+ * 某一家手上"至少有 k 张这个点数"的概率。
+ * 模型：外面 M.N 张未见牌在几个还活着的玩家之间随机分配，该家拿 n 张。
+ * 这正是用户要的"通过出牌过程算出各方手里还可能有什么牌"。
+ */
+function pSeatHoldsRank(M, seat, r, k) {
+  var c = M.outsideAll[r] || 0;
+  var n = (M.hands[seat] || []).length;
+  var N = M.N;
+  if (c < k || n <= 0 || N <= 0 || n > N) return 0;
+  var denom = logComb(N, n);
+  var num = 0;
+  for (var j = 0; j < k; j++) {
+    var t = logComb(c, j) + logComb(N - c, n - j) - denom;
+    if (t > -700) num += Math.exp(t);
+  }
+  return Math.max(0, Math.min(1, 1 - num));
+}
+
+/**
+ * ⑥ 推算：把记牌 + 读牌落到「具体的人」身上 ——
+ * 他手上还剩几张、最可能是什么结构、外面最大的牌最可能落在谁手里、
+ * 还有几个点数够凑炸弹。给出建议时据此做针对性选择。
+ */
+function edOpponents(M, info, ctx) {
+  var out = [];
+  var live = [];
+  for (var i = 0; i < M.others.length; i++) {
+    var s = M.others[i], n = (M.hands[s] || []).length;
+    if (n > 0 && M.passed.indexOf(s) < 0) live.push({ s: s, n: n });
+  }
+  if (!live.length || M.N <= 0) return out;
+
+  var partner = teammateOf(ctx.seat);
+  live.sort(function (a, b) { return a.n - b.n; });
+
+  // ① 最危险的一家（牌最少 = 最快走完）最可能是什么结构
+  var d = live[0];
+  if (d.n <= 16) {
+    var g = MIND.structGuess(d.n);
+    var shapes = g.list.slice(0, 2).map(function (x) { return x.code; }).join(' 或 ');
+    out.push('推算：' + seatName(d.s) + (d.s === partner ? '（队友）' : '') + ' 剩 ' + d.n +
+      ' 张，是场上最快走完的一家，最可能是 ' + shapes + ' 型（威胁 ' + g.danger +
+      '/100）→ 这手要按「拦他这个结构」来选');
+  }
+
+  // ② 外面最大的两个点数最可能落在谁手上（王不在这里报，王的去向由记牌层和炸弹余量负责）
+  var tops = [];
+  for (var r in M.outsideAll) {
+    var rr = +r;
+    if (rr >= 15) continue;                       // 跳过大小王
+    if ((M.outsideAll[rr] || 0) > 0) tops.push({ r: rr, o: M.outsideAll[rr], v: M.sv[rr] || 0 });
+  }
+  tops.sort(function (a, b) { return b.v - a.v; });
+
+  var parts = [];
+  for (var t = 0; t < Math.min(2, tops.length); t++) {
+    var R0 = tops[t], best = null;
+    for (var k = 0; k < live.length; k++) {
+      if (live[k].s === partner) continue;          // 只算对手
+      var p = pSeatHoldsRank(M, live[k].s, R0.r, 2);
+      if (!best || p > best.p) best = { s: live[k].s, p: p };
+    }
+    if (best && best.p >= 0.12) {
+      parts.push(rankText(R0.r) + ' 外面剩 ' + R0.o + ' 张，成对最可能在 ' + seatName(best.s) +
+        '（' + Math.round(best.p * 100) + '%）');
+    }
+  }
+  if (parts.length) out.push('推算：' + parts.join('；') + ' → 按"对面可能吃住这手"来准备后手');
+
+  // ③ 炸弹余量：外面还有几个点数够凑 4 张，对手凑齐的最大概率。
+  // 按点数大小降序，先报最要命的（大点数炸弹更难防）。
+  var bombRanks = [];
+  for (var b in M.outsideAll) if ((M.outsideAll[+b] || 0) >= 4) bombRanks.push(+b);
+  bombRanks.sort(function (x, y) { return (M.sv[y] || 0) - (M.sv[x] || 0); });
+  if (bombRanks.length) {
+    var pmax = 0;
+    for (var m = 0; m < live.length; m++) {
+      if (live[m].s === partner) continue;
+      for (var bi = 0; bi < bombRanks.length; bi++) {
+        pmax = Math.max(pmax, pSeatHoldsRank(M, live[m].s, bombRanks[bi], 4));
+      }
+    }
+    if (pmax >= 0.02) {
+      out.push('推算：外面还有 ' + bombRanks.length + ' 个点数（' +
+        bombRanks.slice(0, 4).map(rankText).join('、') + '）够凑炸弹，对手凑齐的最大概率约 ' +
+        Math.round(pmax * 100) + '% → ' +
+        (pmax >= 0.25 ? '炸弹威胁真实存在，别把大牌一次押上' : '炸弹威胁不大，可以放手抢这手'));
+    }
+  }
+  return out.slice(0, 2);
+}
+
+/** ④ 残局：按剩余张数拆对方可能的牌型结构 */
+function edEndgame(M, ctx) {
+  var out = [];
+  var partner = teammateOf(ctx.seat);
+  for (var i = 0; i < M.others.length; i++) {
+    var s = M.others[i], n = (M.hands[s] || []).length;
+    if (n <= 0) continue;
+    var g = MIND.structGuess(n);
+    if (s === partner) {
+      if (n <= 4) out.push('残局：队友' + seatName(s) + '只剩 ' + n + ' 张，优先按他能接的牌型送，别自己硬冲');
+      continue;
+    }
+    if (n <= 8) {
+      var codes = g.list.map(function (x) { return x.code; }).join(' / ');
+      out.push('残局：' + seatName(s) + '只剩 ' + n + ' 张，牌型大概率是 ' + codes + '（威胁指数 ' + g.danger + '/100）。' + g.list[0].desc);
+    }
+  }
+  return out.slice(0, 3);
+}
+
+/** ⑤ 战术：高手经验里的硬规则（越过 / 卡点子 / 炸七不炸八 / 情况不明对子先行） */
+function edTactics(M, info, ctx, isBomb) {
+  var score = 0, out = [], tags = [];
+  var isLead = !ctx.table.bestMove;
+  var finish = false;
+  for (var i = 0; i < M.others.length; i++) {
+    var s = M.others[i], n = (M.hands[s] || []).length;
+    var isOpp = (s !== teammateOf(ctx.seat));
+    if (n <= 0) continue;
+
+    // 越过只剩 1 张的对手：出多张牌直接跳过他
+    if (isOpp && n === 1) {
+      if (info.len >= 2) { score += 150; out.push('战术：' + seatName(s) + '只剩 1 张，你出 ' + info.len + ' 张直接越过他，他没机会甩牌'); tags.push('越过残牌'); }
+      else { score -= 220; out.push('战术：' + seatName(s) + '只剩 1 张，出单张等于把出牌权喂给他 → 应该出对子/三带二越过他'); tags.push('送牌给对手'); }
+    }
+    // 卡点子：对手剩 5 张（1+4 或 5 头炸的冲刺型）
+    if (isOpp && n === 5 && isBomb === false) {
+      if (info.type === 'single' && info.value <= 6) { score -= 130; out.push('战术：' + seatName(s) + '剩 5 张正是 1+4 / 5 头炸的冲刺射程，出小单张等于给他垫一张（卡小单是要领）'); }
+      else if (info.type === 'pair' || info.type === 'triple') { score += 60; out.push('战术：' + seatName(s) + '剩 5 张，对子/三不带他套不进去，是安全的牌路'); }
+    }
+    // 炸七不炸八
+    if (isBomb && isOpp) {
+      if (n === 7) { score += 90; out.push('战术：' + seatName(s) + '剩 7 张已进入冲刺射程（2+5 / 3+4 型），这一炸该炸，叫"炸七"'); }
+      else if (n === 8) { score -= 150; out.push('战术：' + seatName(s) + '剩 8 张、"炸八不炸七"里的高危型（125型/44型），单靠一炸拦不住，容易白送火力'); }
+    }
+  }
+  // 情况不明，对子先行
+  if (isLead && hand1(ctx)) {
+    if (info.type === 'pair' && info.len === 2) { score += 45; out.push('战术：开局"情况不明、对子先行"——对子可保留顺子/三带二多种变化，比单张更灵活'); }
+    if (info.type === 'fullhouse') { score -= 90; out.push('战术：首出三带二会把手牌路数走死（行家忌讳），三带二留给后面带上小对更划算'); }
+    if (info.type === 'single' && hasBigJoker(ctx.hand, ctx.level)) { score += 40; out.push('战术：手上有大王，开局用单张开路能掌控单张这一路（大王是用来逼炸的，不是插底用的）'); }
+  }
+  return { score: score, reasons: out, tags: tags };
+}
+function hand1(ctx) { return ctx.isFirstOut || !ctx.table.bestMove; }
+function hasBigJoker(hand, level) {
+  for (var i = 0; i < hand.length; i++) if (hand[i].r === 16) return true;
+  return false;
+}
+
+function typeCn(info) { return (info && (C.TYPE_CN[info.type] || info.type)) || '牌'; }
+
+/**
+ * 读牌硬结论 —— 只用"这一局已经打出来的牌"推，不碰任何概率模型。
+ *
+ * 用户要的推荐逻辑就是这个：不要"大样本算出来的百分比"，要
+ * "上家在这手牌上过牌 → 他缺这个 → 我出这个他压不住"。
+ *
+ * 三条线索全藏在出牌记录里：
+ *   ① 本墩他已经过牌     → 这墩他不会再出（最硬，铁定压不住）
+ *   ② 他在同类牌上过过牌 → 手上没有比那手更大的同型牌（MIND.passBlocked 读死）
+ *   ③ 他之前压到过什么   → 暴露了他手里的牌型（判断"队友能不能接"的依据）
+ */
+/**
+ * 阶段判定：按**对手三家实际还剩多少张**来分。
+ * 为什么不用 M.N（记牌模型里"没见过"的张数）：那个按"出了多少张"算，
+ * 跟"大家手上还有多少"不是一回事，而且测试没法构造。
+ * 开局三家合计 81 张 → early；中局 25~60 → mid；残局 ≤24 → late。
+ */
+function phaseOf(ctx) {
+  var opp = 0;
+  for (var i = 0; i < 4; i++) if (i !== ctx.seat) opp += ((ctx.hands || [])[i] || []).length;
+  return { oppLeft: opp, phase: (opp > 60) ? 'early' : (opp > 24 ? 'mid' : 'late') };
+}
+
+function readInsight(ctx, opt) {
+  var res = { locks: [], risks: [], lines: [], lockAll: false,
+              mate: { state: 'unknown', left: 0, why: '' }, mateTakes: false };
+  var info = opt && opt.info;
+  if (!info || (opt && opt.pass)) return res;
+  var M = ctx.M, mate = teammateOf(ctx.seat);
+  var oppTotal = 0, oppDead = 0;
+
+  for (var i = 0; i < 4; i++) {
+    if (i === ctx.seat || (ctx.finished || []).indexOf(i) >= 0) continue;
+    var left = (ctx.hands[i] || []).length;
+    if (left <= 0) continue;
+    var isMate = (i === mate);
+
+    // ① 本墩已过牌：最硬的证据，这墩他不会再出
+    if ((M.passed || []).indexOf(i) >= 0) {
+      if (isMate) { res.mate.state = 'passed'; res.mate.why = '队友本墩已过牌，这墩不会再出'; }
+      else {
+        oppTotal++; oppDead++;
+        res.locks.push({ seat: i, why: '本墩已过牌' });
+        res.lines.push(seatName(i) + '本墩已过牌 → 这墩不会再出');
+      }
+      continue;
+    }
+
+    // ② 读死：他在同类牌上过过牌，且那手不弱于我现在这手
+    var blk = MIND.passBlocked(M, i, info);
+    if (blk !== null) {
+      if (isMate) {
+        res.mate.state = 'blocked';
+        res.mate.why = '队友在【' + typeCn(info) + ' ' + rankText(blk) + '】上过牌，接不住这手';
+      } else {
+        oppTotal++; oppDead++;
+        res.locks.push({ seat: i, why: rankText(blk) + '上过牌' });
+        res.lines.push(seatName(i) + '在【' + typeCn(info) + ' ' + rankText(blk) + '】上过牌 → 手上没有更大的' + typeCn(info));
+      }
+      continue;
+    }
+
+    // ③ 还压得住：说清他还有多少张没露、他压到过什么
+    if (!isMate) {
+      oppTotal++;
+      var dl = (M.declined[i] || []), faced = [];
+      for (var d = 0; d < dl.length; d++) {
+        if (!dl[d].soft && dl[d].type === info.type) faced.push(rankText(dl[d].value));
+      }
+      var why = '还有 ' + left + ' 张没露' + (faced.length ? ('，他压到过 ' + faced.slice(0, 2).join('/')) : '');
+      res.risks.push({ seat: i, left: left, why: why });
+      // 没人被读死时（最常见）也要有话说 —— 面板上必须看得见「谁还可能压」，
+      // 否则用户只看到队友那行，等于没回答「对面缺什么」。
+      // 开局三家都还有二十来张，写"他还有 27 张没露 → 还可能压"等于没说。
+      // 用户要求开局别讲概率 —— 只有"他真压过这种牌型"（有实证）时才提。
+      if (phaseOf(ctx).phase !== 'early' || faced.length) res.lines.push(seatName(i) + ' ' + why + ' → 还可能压');
+    } else {
+      res.mate.left = left;
+      res.mateTakes = true;
+      var mdl = (M.declined[mate] || []), took = [];
+      for (var md = 0; md < mdl.length; md++) if (!mdl[md].soft) took.push(rankText(mdl[md].value));
+      res.mate.why = '还有 ' + left + ' 张' + (took.length ? ('，他压到过 ' + took.slice(-2).join('/')) : '，没露过');
+    }
+  }
+  res.lockAll = (oppTotal > 0 && oppDead === oppTotal);
+  return res;
+}
+
+function evaluate(opt, ctx) {
+  var level = ctx.level;
+  var hand = ctx.hand;
+  var M = ctx.M;
+  var partner = teammateOf(ctx.seat);
+  var partnerOut = ctx.finished.indexOf(partner) >= 0;
+  var partnerSize = partnerOut ? 0 : (ctx.hands[partner] || []).length;
+  var reasons = [], tags = [], score = 0;
+
+  var before = decompose(hand, level);
+  var oppSizes = [], opps = [];
+  for (var i = 0; i < 4; i++) {
+    if (i === ctx.seat || i === partner) continue;
+    if (ctx.finished.indexOf(i) >= 0) continue;
+    opps.push(i);
+    oppSizes.push((ctx.hands[i] || []).length);
+  }
+  var danger = minArr(oppSizes);
+
+  // ================= 过牌 =================
+  if (opt.pass) {
+    // 手数基线必须与出牌同口径：出牌要付 after.turns × W.turns，
+    // 过牌若免费，则任何出牌都天然落后约 1200 分，导致「能压过却建议过牌」
+    // （实测 98% 的局面建议过牌，连「场上♦10、手上有♣A」都判过牌）。
+    // 两边都付，比较才落在「出这手能不能减少剩余手数」上。
+    score = W.passBase - before.turns * W.turns;
+    var bestSeat = ctx.table.bestSeat;
+    var partnerLeading = bestSeat >= 0 && bestSeat === partner && !partnerOut;
+    if (partnerLeading) {
+      score += 420;
+      reasons.push('算牌：本墩目前最大是队友' + seatName(partner) + '，你压下去等于顶自己人（谁打谁收），让他继续走更划算');
+      tags.push('让牌给队友');
+    }
+    if (danger !== null && danger <= 2 && partnerLeading) {
+      score -= 120;
+      reasons.push('残局：有对手只剩 ' + danger + ' 张，队友这手能不能守住要盯住');
+    }
+    if (danger !== null && danger <= 2 && !partnerLeading) {
+      score -= 260;
+      reasons.push('残局：有对手只剩 ' + danger + ' 张，此时不要牌等于把出牌权拱手让人');
+      tags.push('危险');
+    }
+    if (hand.length <= 6) {
+      score -= 150;
+      reasons.push('算牌：你手上只剩 ' + hand.length + ' 张，已进入收官，轻易不要牌会拖慢进度');
+    }
+    if (before.turns <= 3) {
+      score -= 80;
+      reasons.push('算牌：手上只要 ' + before.turns + ' 手就能走完，应该主动进攻而不是等');
+    }
+    if (!partnerLeading && ctx.table.bestMove) {
+      score += 60;
+      reasons.push('战术：压过去收益不大 → 留大牌等关键局面更值（牌是打技术的，不是比大小的）');
+    }
+
+    if (!reasons.length) reasons.push('算牌：比较下来这手留着更划算，先把机会让出去');
+
+    // 理由精炼：过牌最多 3 条（过牌是最常被推荐的方案，太长反而没人看）
+    return { score: score, reasons: pruneReasons(reasons, 3), tags: tags, prob: null, turnsAfter: before.turns, isPass: true, delta: 0 };
+  }
+
+  // ================= 出牌 =================
+  var info = opt.info, cards = opt.cards;
+  var isBomb = R.isBombMove(info);
+  var handAfter = C.removeCards(hand, cards);
+  var after = decompose(handAfter, level);
+
+  // ---- ① 记牌（事实） ----
+  reasons = reasons.concat(edFacts(M, info));
+  // ---- ② 读牌（约束） ----
+  reasons = reasons.concat(edReads(M, info, ctx));
+  // ---- ③ 算牌（概率） ----
+  var bd = MIND.beatBreakdown(M, info);
+  var prob = bd.total;
+  reasons = reasons.concat(edCalc(M, info, bd));
+  // ---- 压制代价进分（开局/中局的核心依据：代价高 = 能逼大牌/逼炸） ----
+  var cost = MIND.beatCost(M, info);
+  score += (cost.tier - 2) * 45;
+  if (cost.tier >= 4) score += 30;
+
+  // ---- ④ 残局结构 ----
+  reasons = reasons.concat(edEndgame(M, ctx));
+  // ---- ⑤ 战术 ----
+  var tac = edTactics(M, info, ctx, isBomb);
+  score += tac.score;
+  reasons = reasons.concat(tac.reasons);
+  tags = tags.concat(tac.tags);
+
+  if (handAfter.length === 0) {
+    score += W.winNow;
+    reasons.push('结论：出完这手牌你就走完了 → 本局对你最优的选择，其他一律让路');
+    tags.push('直接走完');
+  }
+
+  // ---- 手数收益 ----
+  score -= after.turns * W.turns;
+  var saved = before.turns - after.turns;
+  score += saved * W.turnsSaved;
+  if (saved > 0) {
+    reasons.push('结构：出完还剩 ' + after.turns + ' 手，比本手之前的 ' + before.turns + ' 手少 ' + saved + ' 手，牌型没被打散');
+    tags.push('结构优化');
+  } else if (saved < 0) {
+    reasons.push('结构：这手会把手牌拆成 ' + after.turns + ' 手（原 ' + before.turns + ' 手），后面要多次找机会出牌');
+    tags.push('拆牌');
+  } else {
+    reasons.push('结构：出完仍是 ' + after.turns + ' 手，属于正常推进');
+  }
+
+  // ---- 控制牌预算 ----
+  // 用户反馈：「每次很快把自己大牌全部冲完，然后剩一手小牌单张很小的单张，然后走不掉了」。
+  // 实测（tests/late_small_probe.js，24 局）：
+  //   · 开局前 3 墩就烧掉 18.83 张控制牌 = 一副牌 26 张控制牌的 72%；
+  //   · 末游 87.5% 手里一张控制牌都没有，33.3% 手上全是 ≤10 的小牌 → 走不掉。
+  // 根因不是权重太小，而是**符号错了**：出一张控制单张能省一手 → turns 给 +120，
+  // 而用掉它的 powerCost 只有约 -110 → 净赚，引擎当然把王/级牌当消耗品甩。
+  // 所以这里显式补上「出完之后还能不能把出牌权收回来」这一项。
+  var ctrlAfter = 0, smallAfter = 0, gq, wq;
+  for (gq = 0; gq < after.groups.length; gq++) {
+    var gcards = after.groups[gq].cards || [];
+    for (wq = 0; wq < gcards.length; wq++) {
+      var qr = gcards[wq].r;
+      if (qr >= 16 || qr === level || qr === 14 || qr === 15) ctrlAfter++;   // 王 / 级牌 / A / 2
+      else if (qr <= 10) smallAfter++;
+    }
+  }
+  if (smallAfter >= 2 && ctrlAfter === 0) {
+    score -= 280;
+    reasons.push('控制：出完以后小牌还在、能收回出牌权的牌一张不剩 —— 这些小块只能干等别人给机会');
+    tags.push('守控制牌');
+  } else if (smallAfter >= 3 && ctrlAfter === 1) {
+    score -= 90;
+    tags.push('守控制牌');
+  }
+
+  // ---- 拆牌代价 ----
+  var broken = brokenGroups(before, after);
+  for (var bi = 0; bi < broken.length; bi++) {
+    var g = broken[bi], pen2 = 0, why = '';
+    if (g.type === 'bomb') { pen2 = W.breakBomb; why = '拆掉了 ' + (g.fhCards || g.cards).length + ' 张【' + rankText(g.ranks[0]) + '】炸弹'; }
+    else if (g.type === 'fullhouse') { pen2 = W.breakFullhouse; why = '拆散了三带二'; }
+    else if (g.type === 'triple') { pen2 = W.breakTriple; why = '拆散了【' + rankText(g.ranks[0]) + '】三张'; }
+    else if (g.type === 'pair') { pen2 = W.breakPair; why = '拆散了【' + rankText(g.ranks[0]) + '】对子'; }
+    else if (g.type === 'straight' || g.type === 'tube' || g.type === 'plate') { pen2 = W.breakSeq; why = '拆散了' + (C.TYPE_CN[g.type] || '') + '（这一路是你少有的顺型，拆了很难再补回）'; }
+    if (pen2) { score += pen2; reasons.push('代价：' + why); tags.push('拆牌'); }
+  }
+
+  // ---- 牌力消耗 ----
+  var maxV = 0, maxCard = cards[0];
+  for (var ci = 0; ci < cards.length; ci++) {
+    var v = C.singleValue(cards[ci], level);
+    if (v > maxV) { maxV = v; maxCard = cards[ci]; }
+  }
+  score += W.powerCost * maxV * (cards.length >= 4 ? 0.4 : 1);
+  if (maxV >= 12 && !isBomb) {
+    reasons.push('代价：这手用掉了 ' + rankText(maxCard.r) + ' 这类控制牌，后面小牌更难脱手');
+    tags.push('消耗大牌');
+  }
+  // 早中期（自己还有十几张）拿王/级牌去换一手，是最典型的"大牌冲光"——
+  // 这时候牌局还长，控制牌要留着等小牌攒出手再兑现。
+  // 只对**王和级牌**重罚（2 和 A 是常规的大牌，罚了就没法正常出牌了）。
+  // 依据：800 局统计 首出甩级牌对子 -0.180 级/局（t=-2.11，显著吃亏）；
+  //      而探针显示前 3 墩就烧掉 72% 的控制牌。
+  var myLeft = ((ctx.hands || [])[ctx.seat] || []).length;
+  var ctrlStrong = 0, cs;
+  for (cs = 0; cs < cards.length; cs++) {
+    var cr2 = cards[cs].r;
+    if (cr2 >= 16 || cr2 === level) ctrlStrong++;
+  }
+  if (myLeft > 16 && smallAfter >= 3 && ctrlStrong > 0 && !isBomb) {
+    score -= 200 * ctrlStrong;
+    tags.push('留着控制牌');
+  }
+  if (isBomb) {
+    var urgent = (danger !== null && danger <= 5) || hand.length <= 8 || handAfter.length <= 3;
+    if (urgent) {
+      reasons.push('战术：对手只剩 ' + (danger === null ? '-' : danger) + ' 张、或你已收官 → 现在动炸弹正是拦人的时候');
+      tags.push('关键炸弹');
+    } else {
+      score += W.keepBomb;
+      reasons.push('炸弹：中前期拿它出一手普通牌＝把最硬的底牌当废牌打，留着拦人更值');
+      tags.push('浪费炸弹');
+    }
+  }
+
+  // ---- 剩余控制力 ----
+  var ctrlAfter = controlCards(handAfter, level);
+  score += ctrlAfter * W.keepControl;
+  if (ctrlAfter >= 2) reasons.push('结构：出完还留 ' + ctrlAfter + ' 张控制牌（王/大炸），节奏还在你手上');
+  if (ctrlAfter === 0 && handAfter.length > 2) {
+    reasons.push('失控：出完手上就没王没炸了 → 之后抢不回发牌权');
+    tags.push('失去控制');
+  }
+
+  // ---- 谁打谁收：别顶队友 ----
+  if (ctx.table.bestSeat >= 0 && ctx.table.bestSeat === partner && !partnerOut) {
+    score += W.hitPartner;
+    reasons.push('战术：本墩队友' + seatName(partner) + '已经最大，压下去是顶自己人（除非这手能直接走完）');
+    tags.push('顶队友');
+  }
+
+  // ---- 送牌给队友 ----
+  if (!partnerOut) {
+    var f = MIND.pPartnerBeat(M, info);
+    if (ctx.isFirstOut) {
+      // 队友越接近走完，"搭桥"越值钱：他只剩 5 张以内时，一手的价值接近
+      // "直接把他送上岸"（双上/一三名 比 自己单独冲 多升 1~2 级）。
+      score += f.prob * (partnerSize <= 5 ? 320 : (partnerSize <= 8 ? 220 : 80));
+      if (f.prob > 0.55 && partnerSize <= 10) {
+        reasons.push('送牌：队友' + seatName(partner) + '还剩 ' + partnerSize + ' 张，这手有 ' + Math.round(f.prob * 100)
+          + '% 概率他能接住 → 用发牌权给他搭桥，比自己冲更稳');
+        tags.push('送牌给队友');
+      }
+    } else if (f.prob > 0.5 && ctx.table.bestSeat === ctx.seat) {
+      reasons.push('送牌：你已经在场上最大，队友有 ' + Math.round(f.prob * 100) + '% 概率能接着走');
+    }
+  }
+
+  // ---- 送对家走 / 带牌：对家快走完时，出什么牌由"他需要什么牌型"决定 ----
+  var prun = edPartnerRun(M, info, ctx);
+  score += prun.score;
+  reasons = reasons.concat(prun.reasons);
+  tags = tags.concat(prun.tags);
+
+  // ---- 名次意识：双上 / 保二游（升 3 级 vs 升 1 级，比单手划算重要） ----
+  var rk = edRankAware(M, info, ctx);
+  score += rk.score;
+  reasons = reasons.concat(rk.reasons);
+  tags = tags.concat(rk.tags);
+
+  // ---- 阻击：对手快走完 ----
+  if (danger !== null && danger <= 2 && !(ctx.table.bestSeat === partner && !partnerOut)) {
+    score += W.blockOpp * Math.max(0.4, info.len / 5);
+    score += 140;
+    reasons.push('废局：有对手只剩 ' + danger + ' 张，这手必须压住场面（对手剩 1 张时出多张越过他，剩 2 张优先出对子）');
+    tags.push('阻击');
+  }
+
+  // ---- 算牌结论进分 ----
+  score += (1 - prob) * 110;
+  if (bd.bomb >= 0.25 && !isBomb) score += 45;        // 能逼出炸弹
+  var liveSmall2 = 0, liveBig2 = 0;
+  for (var lv = 0; lv < M.others.length; lv++) {
+    var s4 = M.others[lv];
+    if (M.passed.indexOf(s4) >= 0) continue;
+    var n4 = (M.hands[s4] || []).length;
+    if (n4 <= 0) continue;
+    if (n4 > 10) liveBig2++; else liveSmall2++;
+  }
+  if (liveSmall2 > 0 || liveBig2 === 0) {
+    if (prob <= 0.25) { reasons.push('结论：残局阶段被压概率只有 ' + Math.round(prob * 100) + '%，这手能吃住场面、拿回发牌权'); tags.push('稳'); }
+    else if (prob >= 0.8) { reasons.push('结论：残局阶段被压概率高达 ' + Math.round(prob * 100) + '%，除非要甩掉小牌，否则别白丢这手'); tags.push('高风险'); }
+    else { reasons.push('结论：被压概率 ' + Math.round(prob * 100) + '%，胜负手级别，按上面的读取信息自己权衡'); }
+  } else {
+    reasons.push('结论：开局中局，挑"手数减得最多、又逼得起大牌"的那一手');
+    if (cost.tier >= 3) tags.push('压制代价高');
+    else if (cost.tier <= 1) tags.push('容易被吃');
+  }
+
+  // ---- 读牌硬结论：确定性优先于概率 ----
+  // 对手全被读死 → 这手出去必然收得回（"稳稳抢到出牌权"），这是比概率硬得多的依据。
+  // 但**能直接走完时不算读牌**：牌局都要结束了，别的理由都不重要，
+  // 不能让"这手能走完"被挤掉（早期版本挤掉过，run.js 直接挂一项）。
+  var ins = { locks: [], risks: [], lines: [], lockAll: false,
+              mate: { state: 'unknown', left: 0, why: '' }, mateTakes: false };
+  // ============================================================
+  // 读牌结论：**只做证据展示，绝不参与打分**
+  //
+  // 踩过的坑（务必别重犯）：初版给 readLock 900 / readPartial 340 / feedMate 260 加分，
+  // 镜像对局 A/B（800 配对、t 检验）直接 **-50.6%，t=-13.71**，把 AI 打废一半。
+  // 原因：引擎**本来就有**"被压概率低就加分"这一项 —— `score += (1 - prob) * 110`，
+  // 而 prob 在 mind.js 里已经通过 `passBlocked(...) × M.hold` 把读牌信息吃进去了。
+  // 再加一份重权重 = 重复计分 + 淹没成本项 → 变成"对手被读死就甩大牌"，
+  // 控制牌全白扔。
+  //
+  // 所以：readInsight 只负责把依据说清楚（理由文本 + 面板 .opt-read），
+  // 排序交给原有的概率/成本模型，两者就都成立。
+  // ============================================================
+  if (after.turns > 0) {
+  ins = readInsight(ctx, opt);
+  if (ins.lockAll) {
+    reasons.push('读牌：收牌权锁定 —— ' + ins.lines.join('；') + '。这手出去没人压得住');
+  } else if (ins.locks.length) {
+    reasons.push('读牌：' + ins.locks.length + ' 家被读死（' + ins.lines.slice(0, 2).join('；') +
+      '），只剩 ' + ins.risks.map(function (r) { return seatName(r.seat) + '（' + r.left + ' 张）'; }).join('、') + ' 可能压');
+  } else if (ins.risks.length) {
+    // 注意前缀是「局势」不是「读牌」：这句话的信息量低（等于说"谁都可能压"），
+    // 如果跟"锁定"共用「读牌」前缀，它会把「算牌：压制代价…甚至炸弹」这种
+    // 真有用的理由挤出预算（实测 pass_decision_test 挂了这项）。
+    // 抢不到预算就不显示 —— 反正面板上的 .opt-read 会单独渲染读牌结论。
+    reasons.push('局势：都可能压 —— ' + ins.risks.map(function (r) { return seatName(r.seat) + ' ' + r.why; }).join('；'));
+  }
+  if (ins.mateTakes && ins.mate.left > 0) {
+    reasons.push('送对家走：队友剩 ' + ins.mate.left + ' 张（' + ins.mate.why + '），这手他接得住 → 送他走');
+  } else if (ins.mate.state === 'blocked' || ins.mate.state === 'passed') {
+    reasons.push('送对家走：这手队友接不了 —— ' + ins.mate.why);
+  }
+  opt.read = ins;
+  // 中后段用"实战记录推算"来影响排序：被读死/锁定的那手给一点点加分。
+  // ⚠️ 只敢给 22~45 分 —— 引擎打分尺度约 ±1000，曾经给 readLock 900 分，
+  //    镜像对局直接 -50.6%（t=-13.71）。权重必须远小于竞争项差值。
+  // 中后段才用读牌加分（开局三家都还有二十来张，读不出确定性，也就不该给分）。
+  if (!(ctx.M && ctx.M.N > 70)) {
+    score += ins.lockAll ? 45 : (ins.locks.length ? 22 * ins.locks.length : 0);
+  }
+  }
+
+  // 理由精炼：首出只给 2 条（用户说首出别给那么多），跟牌最多 3 条
+  reasons = pruneReasons(reasons, ctx.isFirstOut ? 2 : 3);
+
+  return {
+    score: score, reasons: reasons, tags: tags, prob: prob, read: ins,
+    breakdown: bd, turnsAfter: after.turns, isPass: false, delta: saved,
+    move: { cards: cards, info: info }
+  };
+}
+
+/**
+ * ⑨ 送对家走 / 带牌 —— 掼蛋里最吃技术的一块，也是用户点名要补的。
+ *
+ * 核心逻辑：对家快走完时，出什么牌不是看我自己，而是看**他需要什么牌型才能走**。
+ * 掼蛋四人逆时针，我出牌后顺序是 下家①→对家②→上家③，所以对家必须有牌能压过
+ * 当时的场上最大牌才走得掉。他剩几张，就决定了他最可能要什么：
+ *   剩 1 张 → 只能走单张（也必须压过我的单张）
+ *   剩 2 张 → 多半是对子
+ *   剩 3 张 → 单张或对子（3 张 = 2+1 或 1+1+1 居多）
+ * 所以：
+ *   - 我拿发牌权且手上正好有那种牌型 → 给他搭桥（点数越小他越接得上）
+ *   - 我准备出的牌型他根本接不上 → 等于把发牌权白送给对手
+ *   - 他剩 1 张而我只想甩对子 → 该拆对子出单张送他
+ *   - 他的牌明显比我少 → 分工：他走，我转守门（盯对手冲刺的人）
+ */
+function edPartnerRun(M, info, ctx) {
+  var out = [], tags = [], score = 0;
+  var partner = teammateOf(ctx.seat);
+  if (ctx.finished.indexOf(partner) >= 0) return { reasons: out, tags: tags, score: 0 };
+
+  var pn = (M.hands[partner] || []).length;
+  var myN = (M.hands[ctx.seat] || []).length;
+  if (pn <= 0) return { reasons: out, tags: tags, score: 0 };
+
+  var t = info.type;
+  var isFirst = !!ctx.isFirstOut;
+  var tCn = C.TYPE_CN[t] || t;
+
+  // ---- 对家进入射程（1~3 张）：他要什么，我出什么 ----
+  if (pn <= 3) {
+    var want = pn === 2 ? 'pair' : 'single';
+    var wantCn = pn === 1 ? '单张' : (pn === 2 ? '对子' : '单张或对子');
+    var fits = (t === want) || (pn === 3 && (t === 'single' || t === 'pair'));
+
+    if (isFirst) {
+      if (fits) {
+        var small = info.value <= 10;          // 点数不大，队友才压得动
+        score += small ? 320 : 40;
+        out.push('送对家走：队友' + seatName(partner) + '只剩 ' + pn + ' 张，要走就得靠' + wantCn +
+          '。你这手正好是' + tCn + (small
+            ? '且点数不大 → 优先把它打给他搭桥，比你自己冲更划算'
+            : '，但这手点数偏大、队友很可能接不上 → 换更小的同型牌送更好'));
+        tags.push('送对家走');
+      } else {
+        score -= 140;
+        out.push('送对家走：队友只剩 ' + pn + ' 张、需要的是' + wantCn + '，你出' + tCn +
+          '他永远接不上 → 等于把发牌权白送给对手');
+        tags.push('没送到点上');
+      }
+    }
+
+    // 对家报单而我在甩多张：提醒拆牌
+    if (pn === 1 && t !== 'single' && t !== 'joker_bomb' && myN <= 14) {
+      score -= 90;
+      out.push('送对家走：队友已经报单，你出' + tCn + '他接不上 → 该拆对子/拆三张出一个单张把他送出去');
+      tags.push('该拆单送对家');
+    }
+  } else if (pn <= 6 && isFirst) {
+    // 对家 4~6 张：还没进射程，但给他留着好走的牌型
+    if (t === 'single' && info.value <= 8) {
+      score += 70;
+      out.push('送对家走：队友剩 ' + pn + ' 张、还没进射程，你用小单张探路，' +
+        '队友接得上就能顺手减张；接不上也不亏大牌');
+      tags.push('小单探路');
+    }
+  }
+
+  // ---- 分工：对家明显比我少 → 他走，我守门 ----
+  if (pn + 4 <= myN && pn <= 9 && !isFirst) {
+    score += 110;
+    out.push('分工：队友剩 ' + pn + ' 张、你还有 ' + myN + ' 张 → 这墩以「让他走」为主，' +
+      '你的角色是守住对手里冲刺的那个人，别去压队友');
+    tags.push('让队友走');
+  }
+
+  return { reasons: out, tags: tags, score: score };
+}
+
+/**
+ * ⑩ 名次意识（双上 / 保二游）—— 按 engine 的升级规则：
+ *     头游队的同伴拿二游 = 双上 = 升 3 级；拿三游 = 一三名 = 升 2 级；末游 = 一四名 = 升 1 级。
+ *   所以"谁先走完"比"这手划不划算"重要得多：对家一旦头游，我拿二游就是本局最大的
+ *   单次收益（3 级），这时候省大牌、保炸弹都是错的，名次比一张牌值钱。
+ *   反过来对手头游后，我争二游还能拿一三名（2 级），也不能躺平。
+ */
+function edRankAware(M, info, ctx) {
+  var out = [], tags = [], score = 0;
+  var partner = teammateOf(ctx.seat);
+  var fin = ctx.finished || [];
+  if (ctx.seat === undefined || !M.hands) return { reasons: out, tags: tags, score: 0 };
+
+  // 场上最快走完的对手还剩几张（决定"拦不拦得住"的紧迫度）
+  var dmin = null;
+  for (var i = 0; i < M.others.length; i++) {
+    var s = M.others[i], n = (M.hands[s] || []).length;
+    if (n > 0 && (dmin === null || n < dmin)) dmin = n;
+  }
+
+  var partnerHead = fin.length > 0 && fin[0] === partner;
+  var oppHead = fin.length > 0 && fin[0] !== partner && fin[0] !== ctx.seat;
+
+  if (partnerHead) {
+    // 对家已头游：我拿二游 = 双上（升 3 级）
+    score += info.len * 30;                      // 走得越多越接近"保二游"
+    if (dmin !== null && dmin <= 6) {
+      score += 280;
+      out.push('名次：队友已经头游了！你只要拿二游就是【双上】、直接升 3 级 —— ' +
+        '现在对手只剩 ' + dmin + ' 张，这墩别省牌：该压就压、该炸就炸，' +
+        '名次比省一张牌值钱得多');
+      tags.push('保二游冲双上');
+    } else {
+      out.push('名次：队友已经头游，你现在唯一目标是【保住二游拿双上】（升 3 级）→ ' +
+        '优先选能让自己更快走完的打法，大牌该用就用');
+      tags.push('保二游');
+    }
+  } else if (oppHead) {
+    // 对手已头游：我或对家争二游 = 一三名（升 2 级）
+    if (dmin !== null && dmin <= 5) {
+      score += 190;
+      out.push('名次：对手已经头游，你争二游还能拿【一三名】（升 2 级）→ ' +
+        '对手只剩 ' + dmin + ' 张，必须阻击，不能让对手再顺走二游');
+      tags.push('争二游');
+    } else if (fin.length === 1) {
+      score += info.len * 16;
+      out.push('名次：对手拿了头游，你的目标是抢二游（一三名升 2 级）→ ' +
+        '以自己尽快走完为优先，别再一味省牌');
+      tags.push('争二游');
+    }
+  }
+
+  return { reasons: out, tags: tags, score: score };
+}
+
+function partnerLeading2(ctx, partner) {
+  return ctx.table.bestSeat === partner && ctx.finished.indexOf(partner) < 0;
+}
+function minArr(a) { var m = null; for (var i = 0; i < a.length; i++) if (m === null || a[i] < m) m = a[i]; return m; }
+function seatName(s) { return ['你', '下家①', '对家②', '上家③'][s]; }
+function rankText(r) { return C.RANK_CN[r] || String(r); }
+
+/** before 里被这手牌拆散的牌组 */
+function brokenGroups(before, after) {
+  var out = [];
+  var afterSig = {};
+  for (var i = 0; i < after.groups.length; i++) afterSig[sigOf(after.groups[i])] = 1;
+  for (var j = 0; j < before.groups.length; j++) {
+    var g = before.groups[j];
+    var cards = g.fhCards || g.cards;
+    if (cards.length >= 4 && g.type !== 'fullhouse') continue;          // 炸弹单列
+    if (g.type === 'single') continue;
+    if (!afterSig[sigOf(g)]) out.push(g);
+  }
+  return out;
+}
+function sigOf(g) { return g.type + ':' + g.ranks.slice().sort().join('-'); }
+
+// ============================================================
+// 四、对外主入口：给建议 + 排名
+// ============================================================
+
+/**
+ * @param state { level, hands, seat, turn, table:{bestSeat,bestMove}, finished, played, isFirstOut }
+ * @returns { options:[{rank, option, eval, title, reasons, prob, score, normalized}], best }
+ */
+function suggest(state, limit, opts) {
+  limit = limit || 3;
+  opts = opts || {};
+  var level = state.level;
+  var seat = state.seat;
+  var hand = state.hands[seat];
+  var reqInfo = state.table && state.table.bestMove ? state.table.bestMove.info : null;
+
+  // 首出（没人出过牌）时可选牌型很多，一口气堆三个方案反而看不过来 ——
+  // 用户要求首出少给建议，只留最优的两个。
+  if (!reqInfo && limit > 2) limit = 2;
+
+  var cands = candidates(hand, level, reqInfo ? { info: reqInfo } : null);
+
+  // 过牌也是候选（跟牌时才有意义）
+  var pool = [];
+  if (reqInfo) pool.push({ pass: true });
+  for (var i = 0; i < cands.length; i++) pool.push(cands[i]);
+
+  // 未见的牌（估算用）
+  var seenIds = {};
+  for (var s = 0; s < 4; s++) {
+    if (s === seat) continue;
+    var h = state.hands[s] || [];
+    for (var k = 0; k < h.length; k++) seenIds[h[k].id] = 1;
+  }
+  var played = state.played || [];
+  for (var p = 0; p < played.length; p++) seenIds[played[p].id] = 1;
+  var unseen = [];
+  var deck = C.makeDeck();
+  for (var d = 0; d < deck.length; d++) if (!seenIds[deck[d].id]) unseen.push(deck[d]);
+
+  var M = MIND.build(state);           // 记牌 + 读牌 + 算牌 的牌局记忆
+  var ctx = {
+    hand: hand, level: level, seat: seat, table: state.table || {},
+    hands: state.hands, finished: state.finished || [],
+    unseen: unseen, isFirstOut: !reqInfo, M: M
+  };
+
+  var evaluated = [];
+  for (var q = 0; q < pool.length; q++) {
+    var ev = evaluate(pool[q], ctx);
+    evaluated.push({ option: pool[q], eval: ev });
+  }
+  evaluated.sort(function (a, b) { return b.eval.score - a.eval.score; });
+
+  // ---------- 蒙特卡洛推演：直接算"这手让我方升几级" ----------
+  var mcInfo = null;
+  (function runMC() {
+    if (opts.mc === false) return;
+    if (!SOLVER || !SOLVER.evaluate || !SOLVER.quickMove) return;
+    var myN = hand.length;
+    var minOppN = 99, totalLeft = 0;
+    for (var i = 0; i < 4; i++) {
+      var nn = (state.hands[i] || []).length;
+      totalLeft += nn;
+      if (i === seat || i === (seat + 2) % 4) continue;
+      if (nn < minOppN) minOppN = nn;
+    }
+    var endgame = (myN <= 12 || minOppN <= 10);
+    // 用户明确要求：「刚出牌的时候不用推演，也不用用概率」。
+    // 开局（三家合计还剩 70 张以上）**直接不跑推演** —— 既省时间，也不给玩家看概率。
+    // 中局/残局推演是实测有效的（tests/bench2.js：推演版队伍升级 +90%），所以只在后期跑。
+    if (!endgame && totalLeft > 70) return;
+    var trials = opts.trials || (endgame ? 140 : (totalLeft > 50 ? 36 : 72));
+    var budget = opts.budgetMs || (endgame ? 420 : 320);
+    var pool = evaluated.slice(0, 5);
+    if (!pool.length) return;
+    var stats = SOLVER.evaluate(state, M, pool.map(function (x) { return x.option; }), {
+      trials: trials, style: 'normal',
+      moveFn: SOLVER.quickMove,                       // 快策略：0.02ms/次推演
+      budgetMs: budget, seed: opts.seed || (Date.now() % 100000)
+    });
+    var best = 0, sum = 0, n = 0, done = 0;
+    for (var k = 0; k < stats.length; k++) {
+      if (stats[k].step > best) best = stats[k].step;
+      sum += stats[k].step; n++;
+      if (stats[k].trials > done) done = stats[k].trials;
+    }
+    var avg = n ? sum / n : 0;
+    // 置信度：抽样次数不够就不许覆盖启发式（避免用噪声做决定）
+    var conf = Math.max(0, Math.min(1, done / 60));
+    for (var j = 0; j < stats.length; j++) {
+      var st = stats[j];
+      pool[j].eval.mc = st;
+      var delta = st.step - avg;
+      pool[j].eval.score += delta * 620 * conf;
+      // 用户要的是「通过三家实际出牌推算」，不是「抽样 N 次的概率」——
+      // 所以推演**不再写进理由**，只留一个紧凑的等级徽标（面板上那个"推演 1.5级"）。
+      pool[j].eval.tags.push('推演 ' + st.step.toFixed(1) + '级');
+    }
+    mcInfo = { trials: trials, done: done, pool: pool.length, avg: avg, conf: conf };
+  })();
+
+  // 蒙特卡洛改过分后重排
+  evaluated.sort(function (x, y) { return y.eval.score - x.eval.score; });
+
+  // 归一化到 0~100 作为"推荐指数"
+  var top = evaluated.length ? evaluated[0].eval.score : 0;
+  var bottom = evaluated.length ? evaluated[evaluated.length - 1].eval.score : 0;
+  var span = Math.max(1, top - bottom);
+  for (var e = 0; e < evaluated.length; e++) {
+    evaluated[e].normalized = Math.round(55 + 45 * (evaluated[e].eval.score - bottom) / span);
+  }
+
+  // 过滤：过牌常常分低，但必须保留在榜上（它是合法选择）
+  var top3 = evaluated.slice(0, limit);
+
+  return {
+    // 阶段：界面据此决定要不要显示"被压概率"这类概率标签
+    // （用户：「刚出牌的时候不用推演，也不用用概率」）
+    phase: phaseOf(ctx).phase,
+    all: evaluated,
+    // 局面推算：各家手上还可能有什么牌（全局一次，不重复塞进每个方案里）
+    readout: edOpponents(M, null, ctx),
+    options: top3.map(function (it, idx) {
+      return {
+        rank: idx + 1,
+        option: it.option,
+        isPass: !!it.option.pass,
+        title: it.option.pass ? '不要（过牌）' : describeOption(it.option, level),
+        reasons: it.eval.reasons,
+        tags: it.eval.tags,
+        prob: it.eval.prob,
+        read: it.eval.read || null,          // 读牌结论：面板要显示（之前漏带，界面拿不到）
+        breakdown: it.eval.breakdown || null,
+        mc: it.eval.mc || null,
+        turnsAfter: it.eval.turnsAfter,
+        score: Math.round(it.eval.score),
+        normalized: it.normalized
+      };
+    }),
+    best: evaluated.length ? evaluated[0] : null
+  };
+}
+
+function describeOption(opt, level) {
+  var info = opt.info;
+  var t = C.TYPE_CN[info.type] || info.type;
+  return '出【' + t + '】' + C.cardsText(opt.cards, level);
+}
+
+/** 玩家实际出的牌 vs AI 建议的对照评语 */
+function review(playerOption, aiResult, level) {
+  if (!aiResult || !aiResult.options.length) return null;
+  var best = aiResult.options[0];
+  var same = false;
+  if (playerOption.pass && best.isPass) same = true;
+  else if (!playerOption.pass && !best.isPass) {
+    var a = playerOption.info, b = best.option.info;
+    same = a && b && a.type === b.type && a.value === b.value && a.len === b.len;
+  }
+  if (same) return { same: true, text: '这一步和最优方案一致，出得漂亮。' };
+  // playerOption.info 可能缺失：出完最后一手牌直接结束本局时，engine.play() 返回的是
+  // endRound() 的结果，里面没有 info。以前这里直接取 .type 会抛 TypeError，
+  // 而异常发生在 advance() 之前 → 本局结算画面永远出不来，整局看着像卡死。
+  var pi = playerOption.info || null;
+  var rank = null;
+  for (var i = 0; i < aiResult.options.length; i++) {
+    var o = aiResult.options[i];
+    if (playerOption.pass && o.isPass) { rank = i + 1; break; }
+    if (!playerOption.pass && !o.isPass && pi && o.option.info &&
+        o.option.info.type === pi.type &&
+        o.option.info.value === pi.value && o.option.info.len === pi.len) { rank = i + 1; break; }
+  }
+  return {
+    same: false,
+    text: rank
+      ? '你选的这手在候选里排第 ' + rank + '，最优方案是：' + best.title + '。'
+      : '你选的这手不在推荐榜前列，最优方案是：' + best.title + '。',
+    bestTitle: best.title,
+    bestReasons: best.reasons
+  };
+}
+
+// ============================================================
+// 五、AI 走子（电脑玩家用，带性格强度）
+// ============================================================
+
+var STYLE = {
+  easy:   { noise: 260, mistake: 0.30, keepBomb: 0.25 },
+  normal: { noise: 120, mistake: 0.14, keepBomb: 0.55 },
+  hard:   { noise: 45,  mistake: 0.05, keepBomb: 0.80 },
+  master: { noise: 8,   mistake: 0.01, keepBomb: 0.94 }
+};
+
+function aiMove(state, style, rand, opts) {
+  rand = rand || Math.random;
+  var st = STYLE[style] || STYLE.normal;
+  opts = opts || {};
+  if (opts.mc === undefined) opts.mc = false;   // AI 对手默认不跑推演（太贵）；'auto' = 只在残局/中局跑
+  var res = suggest(state, 99, opts);
+  if (!res.all.length) return { pass: true };
+
+  // 炸弹保留策略
+  var pool = res.all.filter(function (it) {
+    if (it.option.pass || !R.isBombMove(it.option.info)) return true;
+    var oppDanger = false;
+    for (var i = 0; i < 4; i++) {
+      if (i === state.seat || i === (state.seat + 2) % 4) continue;
+      if ((state.hands[i] || []).length <= 2) oppDanger = true;
+    }
+    if (oppDanger) return true;
+    return rand() > st.keepBomb;
+  });
+  if (!pool.length) pool = res.all;
+
+  // ---- 不顶队友（硬规则，不是软打分）----
+  // 本墩最大是队友出的 → 默认让他收，自己不压。
+  // 为什么必须是硬规则：软惩罚（W.hitPartner = -520）压不过"一手甩 6 张"的收益
+  // （winNow 是 100000、每少一手 120）—— 实测每副仍会出现约 0.9 次"白扔牌压队友"。
+  // 唯一例外：这一手能让我直接走完（自己先上岸对团队是好事），这时候照出。
+  var myHand = state.hands[state.seat] || [];
+  var mateSeat = (state.seat + 2) % 4;
+  if (state.table && state.table.bestMove && state.table.bestSeat === mateSeat) {
+    var fin = [], yieldPool = [];
+    for (var pi = 0; pi < pool.length; pi++) {
+      var pit = pool[pi];
+      if (pit.option.pass) yieldPool.push(pit);
+      else if (pit.option.cards && pit.option.cards.length === myHand.length) fin.push(pit);
+    }
+    if (fin.length) pool = fin.concat(yieldPool);
+    else if (yieldPool.length) pool = yieldPool;
+  }
+
+  // 按分数加噪声
+  var scored = pool.map(function (it) {
+    return { it: it, s: it.eval.score + (rand() - 0.5) * st.noise };
+  });
+  scored.sort(function (a, b) { return b.s - a.s; });
+  var pick = scored[0].it;
+  if (rand() < st.mistake && scored.length > 1) pick = scored[1].it;
+  return pick.option;
+}
+
+/** 给界面用的"记牌面板"：每张牌的去向 + 各家残局结构推断 */
+function explain(state) {
+  var M = MIND.build(state);
+  var partner = (state.seat + 2) % 4;
+  var seats = [];
+  for (var s = 0; s < 4; s++) {
+    if (s === state.seat) continue;
+    var n = (state.hands[s] || []).length;
+    seats.push({
+      seat: s, name: seatName(s), size: n,
+      teammate: (s === partner),
+      out: (state.finished || []).indexOf(s) >= 0,
+      passed: M.passed.indexOf(s) >= 0,
+      guess: MIND.structGuess(n)
+    });
+  }
+  return {
+    memory: MIND.report(M),
+    keys: MIND.keyReport(M),
+    dead: MIND.deadRanks(M),
+    seats: seats,
+    wildLeft: M.w,
+    unseen: M.N,
+    level: M.level
+  };
+}
+
+module.exports = {
+  explain: explain,
+  decompose: decompose,
+  candidates: candidates,
+  bombsOf: bombsOf,
+  controlCards: controlCards,
+  beatProbability: beatProbability,
+  evaluate: evaluate,
+  suggest: suggest,
+  review: review,
+  aiMove: aiMove,
+  describeOption: describeOption,
+  STYLE: STYLE,
+  seatName: seatName
+};

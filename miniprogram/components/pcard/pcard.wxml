@@ -1,0 +1,19 @@
+<view class="pc {{small?'pc-sm':''}} {{selected?'pc-sel':''}} {{card.r>=15?'pc-joker':''}} {{isWild?'pc-wild':''}} {{dim?'pc-dim':''}}"
+      style="{{style}}" bindtap="onTap">
+  <view class="pc-c" wx:if="{{card.r<15}}">
+    <view class="pc-top">
+      <text class="pc-rank {{red?'pc-red':''}}">{{rankText}}</text>
+      <text class="pc-suit {{red?'pc-red':''}}">{{suitChar}}</text>
+    </view>
+    <view class="pc-mid">{{suitChar}}</view>
+    <view class="pc-bot">
+      <text class="pc-rank {{red?'pc-red':''}}">{{rankText}}</text>
+    </view>
+  </view>
+  <view class="pc-c pc-jk" wx:else>
+    <text class="pc-jk-t">{{card.r==16?'大':'小'}}</text>
+    <text class="pc-jk-t2">王</text>
+  </view>
+  <view class="pc-lv" wx:if="{{isLevel}}">★</view>
+  <view class="pc-wild-tip" wx:if="{{isWild}}">配</view>
+</view>

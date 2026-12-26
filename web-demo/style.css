@@ -1,0 +1,2782 @@
+/* ============================================================
+   掼蛋实战学堂 · 浏览器版样式
+   配色取向：绿绒牌桌 + 暖木边 + 金色描线，色彩饱和、对比清楚，
+   避免灰暗寡淡的观感。
+   ============================================================ */
+
+:root {
+  /* 选中态**绝不位移**：--sel-up 恒为 0。
+     抬高任何一点点都会盖住上一张的条带、把下一张挤出可视区
+     （用户反复报的"选 3 张时第 4 张自动缩下去"）。 */
+  --sel-up: 0px;
+  --felt-1: #0d7a54;
+  --felt-2: #075a3d;
+  --felt-3: #043d2a;
+  --wood-1: #7a4a24;
+  --wood-2: #4a2b13;
+  --gold: #f2c14e;
+  --gold-2: #d9a01f;
+  --ink: #16241f;
+  --paper: #fbf6ea;
+  --paper-2: #f0e6d2;
+  --green: #0aa06e;
+  --red: #d81e2c;
+  --blue: #2f6fed;
+  --purple: #8b5cf6;
+  --orange: #ef7d18;
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, .38);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, .28);
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+               "Microsoft YaHei", "Segoe UI", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 700px at 22% -12%, #12866a 0%, transparent 62%),
+    radial-gradient(900px 600px at 108% 12%, #0b5f7a 0%, transparent 58%),
+    linear-gradient(160deg, #0b3a2c 0%, #07281f 55%, #051c16 100%);
+  background-attachment: fixed;
+  overflow: hidden;
+}
+
+#app { height: 100vh; display: flex; flex-direction: column; box-sizing: border-box; }
+
+/* ---------------- 顶栏 ---------------- */
+/* 全屏（飞书 showNavBar=false 隐藏了导航栏）后，iOS 状态栏会压在内容上 —— 官方文档明说
+   "iOS状态栏与内容视图重叠"。用 env(safe-area-inset-*) 留出安全区；不支持 env() 的浏览器
+   整条声明会被丢弃，等于没写，不会出错。Android 状态栏在内容之上，本来就不重叠。 */
+#app {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.topbar {
+  display: flex; align-items: center; gap: 18px;
+  padding: 10px 18px;
+  background: linear-gradient(180deg, rgba(9, 46, 35, .92), rgba(6, 32, 25, .92));
+  border-bottom: 2px solid rgba(242, 193, 78, .35);
+  backdrop-filter: blur(8px);
+  flex: 0 0 auto;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo {
+  width: 38px; height: 38px; border-radius: 10px;
+  display: grid; place-items: center;
+  font-size: 21px; font-weight: 800; color: #3b2405;
+  background: linear-gradient(150deg, #ffe08a, var(--gold-2));
+  box-shadow: 0 3px 10px rgba(242, 193, 78, .4), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+.brand-text { display: flex; flex-direction: column; line-height: 1.25; }
+.brand-text strong { color: #fff6e0; font-size: 16px; letter-spacing: .5px; }
+.brand-text small { color: #8fbfae; font-size: 11px; }
+
+.meta { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  display: flex; flex-direction: column; align-items: center;
+  min-width: 62px; padding: 4px 10px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(242, 193, 78, .25);
+  border-radius: 9px;
+}
+.chip label { font-size: 10px; color: #8fbfae; letter-spacing: .5px; }
+.chip b { font-size: 16px; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+.tools { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.sel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #9fd0bd; }
+.sel select {
+  background: rgba(255, 255, 255, .08); color: #fff6e0;
+  border: 1px solid rgba(242, 193, 78, .3); border-radius: 8px;
+  padding: 5px 8px; font-size: 12px; outline: none; cursor: pointer;
+}
+.sel select option { background: #0a2a20; color: #fff6e0; }
+
+/* ---------------- 按钮 ---------------- */
+.btn {
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .1);
+  color: #fff6e0; font-size: 13px; font-weight: 600;
+  padding: 8px 16px; border-radius: 9px; cursor: pointer;
+  transition: transform .08s ease, background .18s ease, box-shadow .18s ease;
+}
+.btn:hover:not(:disabled) { background: rgba(255, 255, 255, .18); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.primary {
+  background: linear-gradient(150deg, #ffd977, var(--gold-2));
+  color: #3b2405; border-color: rgba(255, 255, 255, .5);
+  box-shadow: 0 3px 12px rgba(242, 193, 78, .34);
+}
+.btn.primary:hover:not(:disabled) { background: linear-gradient(150deg, #ffe79c, #e5ad2a); }
+.btn.danger {
+  /* 对比度：原来是浅红 #ff6b6b + 米白字 = 2.58:1（最主要那个按钮反而最难看清），
+     压深到 5.2:1。红还是红的，只是不再发白。 */
+  background: linear-gradient(150deg, #c62828, #8f0c06);
+  border-color: rgba(255, 255, 255, .38);
+  box-shadow: 0 3px 12px rgba(216, 30, 44, .36);
+}
+.btn.danger:hover:not(:disabled) { background: linear-gradient(150deg, #a91f1a, #7a0a05); }
+.btn.ghost { background: transparent; }
+.btn.tiny { padding: 4px 11px; font-size: 12px; border-radius: 7px; }
+
+/* ---------------- 主布局 ---------------- */
+.layout {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 14px; padding: 14px;
+}
+
+/* ---------------- 牌桌 ---------------- */
+.table-wrap { display: flex; flex-direction: column; min-height: 0; gap: 12px; }
+
+/* 行高不能 auto。坑：原来 .seat-top 在第 1 行、.me（我出的牌 + 手牌）在第 3 行，
+   两行都是 auto —— 只要有人出牌、或"不要"标记一出现，这两行的高度就变，
+   中间牌桌行跟着变，**整个画面上下跳**，手牌区被推着移动、顶部/底部被切掉。
+   用户明确要求"所有画面固定"。所以横屏下把三行高度写成固定像素，
+   并在下面的横屏块里把"出的牌 / 过牌标记 / 手牌区"都固定占位。 */
+.table {
+  flex: 1 1 auto; min-height: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(230px, 1.25fr) minmax(150px, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 22px;
+  border: 9px solid transparent;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 42%, var(--felt-1) 0%, var(--felt-2) 55%, var(--felt-3) 100%)
+      padding-box,
+    repeating-linear-gradient(96deg, var(--wood-1) 0 14px, var(--wood-2) 14px 28px) border-box;
+  box-shadow: var(--shadow-lg), inset 0 0 90px rgba(0, 0, 0, .34);
+}
+.table::after {
+  content: ''; position: absolute; inset: 12px; border-radius: 13px;
+  border: 1px dashed rgba(242, 193, 78, .22); pointer-events: none;
+}
+
+.seat { display: flex; flex-direction: column; gap: 6px; align-items: center; min-width: 0; }
+.seat-top    { grid-column: 2; grid-row: 1; }
+.seat-left   { grid-column: 1; grid-row: 2; justify-content: center; }
+.seat-right  { grid-column: 3; grid-row: 2; justify-content: center; }
+.center      { grid-column: 2; grid-row: 2; display: flex; flex-direction: column;
+               align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.me          { grid-column: 1 / -1; grid-row: 3; gap: 4px; }
+
+.seat-info {
+  /* flex: 0 0 auto —— 座位标签**绝不允许被压缩**。
+     用户报「上家/下家剩余张数看不清楚」，根因不是颜色而是：
+     侧座位那一格只有 21px 高，标签(要 15px)和别家出的牌(要 26px)竖着排，
+     浏览器就把标签 flex-shrink 压成 7.47px，字被竖向裁掉。 */
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center;
+  padding: 4px 11px; border-radius: 20px;
+  background: rgba(0, 0, 0, .55);   /* 压深：32% 太透，绿桌透上来字发糊 */
+  border: 1px solid rgba(242, 193, 78, .28);
+  font-size: 12px; color: #eafff6;
+}
+.seat-info .nm { font-weight: 700; color: #fff6e0; }
+.seat-info .cnt { color: #ffffff; font-weight: 700; }   /* 用户报「剩余张数看不清楚」：原来是浅薄荷绿 #9fd0bd，压在绿桌上是糊的 */
+.seat-info.teammate { border-color: rgba(47, 111, 237, .65); background: rgba(20, 52, 110, .5); }
+.seat-info.active {
+  border-color: var(--gold); background: rgba(120, 88, 12, .55);
+  box-shadow: 0 0 0 2px rgba(242, 193, 78, .3), 0 0 18px rgba(242, 193, 78, .35);
+}
+.seat-info .badge {
+  font-size: 10px; padding: 1px 6px; border-radius: 6px;
+  /* 对比度：原来是"金底 + 金字"（rgba(242,193,78,.22) 叠在牌桌绿上），
+     只有 3.4:1 —— 8px 的字在手机上完全读不出来。
+     改成"深底 + 亮金字"：语义还是金色标签，对比度提到约 7.9:1。 */
+  background: rgba(8, 30, 22, .78); color: #ffd98a; font-weight: 700;
+}
+.seat-info .badge.danger { background: rgba(92, 10, 16, .8); color: #ffc0c0; }
+.seat-info .badge.done { background: rgba(4, 66, 46, .82); color: #8affd0; }
+
+/* 该家已经"不要"：它上一手的牌置灰 + 斜线，明确表示"这手已经无效了"，
+   免得用户把它当成本墩还在争的牌，进而怀疑「本墩最大」挂错人。 */
+.played.was-passed { opacity: .38; filter: grayscale(.85); }
+.played.was-passed::after {
+  content: '已过';
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-12deg);
+  font-size: 11px; font-weight: 900; letter-spacing: 1px;
+  color: #fff; background: rgba(190, 40, 40, .92);
+  padding: 1px 6px; border-radius: 4px; white-space: nowrap;
+}
+.played { position: relative; }
+.played { display: flex; min-height: 0; min-width: 0; flex-wrap: wrap; gap: 0; justify-content: center; }
+.played:empty { min-height: 0; }
+.played .card { margin-left: -26px; }
+.played .card:first-child { margin-left: 0; }
+.seat-left .played, .seat-right .played { flex-direction: column; align-items: center; }
+.seat-left .played .card, .seat-right .played .card { margin-left: 0; margin-top: -30px; }
+.seat-left .played .card:first-child, .seat-right .played .card:first-child { margin-top: 0; }
+
+/* 对比度：这行字直接压在牌桌绿 #0d7a54（亮度 0.15）上，原来是 #bfe8d8 只有 3.96:1，
+   手机上逆光就糊。牌桌底色不能动（那是主视觉），所以把字提亮到 4.94:1。 */
+.center-status { font-size: 13px; color: #eafcf4; text-align: center; }
+.center-play { display: flex; justify-content: center; min-height: 0; }
+.center-play .card { margin-left: -18px; }
+.center-play .card:first-child { margin-left: 0; }
+.center-note {
+  font-size: 11.5px; color: #8fbfae; text-align: center; max-width: 96%;
+  line-height: 1.5; padding: 0 6px;
+}
+.center-note:empty { display: none; }
+
+/* 我出过的牌：**脱离文档流**，浮在牌桌下沿。
+   以前它占 29px、空了才让位 —— 于是"出牌"和"过牌"会让手牌区高度变化，
+   牌宽/字号跟着重算，用户看到的是「出完牌剩的牌忽宽忽窄，过牌又恢复正常」。
+   改成绝对定位后，手牌区高度恒定，牌面大小只跟手牌本身有关。 */
+.me .played {
+  position: absolute; left: 0; right: 0; bottom: 100%;
+  justify-content: center; min-height: 0;
+  pointer-events: none; z-index: 5;
+}
+.me .played .card { margin-left: -30px; }
+.me .played .card:first-child { margin-left: 0; }
+
+/* ---------------- 手牌（码牌效果） ---------------- */
+.handbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 6px 12px; margin-top: 4px;
+  background: rgba(0, 0, 0, .3);
+  border: 1px solid rgba(242, 193, 78, .22);
+  border-radius: 10px;
+}
+.hand-tools { display: flex; align-items: center; gap: 8px; }
+.hint-text { font-size: 11px; color: #8fbfae; }
+/* 同上：压在牌桌绿上，提亮到 4.94:1 */
+.selected-info { font-size: 12px; color: #eafcf4; }
+.selected-info b { color: var(--gold); font-size: 15px; font-variant-numeric: tabular-nums; }
+
+.hand { display: flex; gap: 3px; padding: 6px 4px 2px; min-height: 0; }
+.hand.rows { flex-direction: column; }
+.hand-row { display: flex; justify-content: center; align-items: flex-end; }
+.hand .card { cursor: pointer; transition: transform .1s ease, box-shadow .1s ease; }
+
+/* ---- 两排码牌（大小理牌 / 手动拖过之后） ---- */
+.hand.rows .card:hover { transform: translateY(-9px); }
+.hand.rows .card.sel {
+  transform: translateY(-17px);
+  box-shadow: 0 0 0 2.5px var(--green), 0 0 16px rgba(10, 160, 110, .6), var(--shadow-sm);
+}
+.hand .card.dragging { opacity: .55; transform: translateY(-24px) scale(1.05); z-index: 999 !important; }
+.hand .card.drop-target { box-shadow: 0 0 0 2.5px var(--orange), 0 0 14px rgba(239, 125, 24, .6); }
+
+/* ---- 分组纵向理牌：每个牌型一列，列内从大到小竖着叠 ---- */
+.hand.grouped {
+  --cw: 46px; --ch: 63px; --gap: 6px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--gap);
+  padding: 10px 6px 2px;
+  /* 不滚动：所有牌必须一屏放下（用户要求，横竖都不许靠滑动看牌）。
+     牌宽(--cw)按列数、叠压步长按每列张数，都由 app.js 反推后写进来。 */
+  overflow: hidden;
+  /* 固定高度是必须的：列内叠压步长按这个高度算。
+     不固定的话高度由内容决定 → 列不叠压 → 直接撑破牌桌压住各家信息。 */
+  height: 186px;
+  /* 关键：不许被 flex 压缩。默认 flex-shrink:1，版面一紧张这个块就被压扁，
+     而牌是按原高度（--ch）渲染的 → 牌被底部切掉一半（用户实测"整理好的牌
+     未完全显示"）。宁可让上面的牌桌行去挤，也不能压手牌区。 */
+  flex: 0 0 auto;
+  min-height: 0;
+}
+.hand-group {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: flex-end; height: 100%; flex: 0 0 auto;
+  width: var(--cw);
+}
+.hg-stack { display: flex; flex-direction: column; align-items: center; flex: 0 0 auto; }
+.hg-stack .card { position: relative; }
+
+/* 分组模式：牌宽随列数自适应（--cw 由 JS 写）。
+   牌面「点数 + 花色」并排塞在左上角一条里 —— 纵向叠压每张只露 15~20px，
+   花色排在点数下方会被下一张完全盖住，并排则一条里两样都能看到。
+   用 .cface 包一层，这样「10」这种两位点数会自动把花色挤开，不会重叠。 */
+.hand.grouped .card { width: var(--cw); height: var(--ch); border-radius: 5px; }
+.hand.grouped .card .cface {
+  top: 1px; left: 3px; right: 2px;
+  display: flex; align-items: baseline; gap: 1px;
+}
+/* 字号必须小于叠压步长，否则数字底部会被下一张切掉。
+   --fs 由 JS 按「这一列算出来的步长」逐列写进来：一组牌多的时候步长被压小，
+   字号跟着缩，整组才塞得进一列。没写就用按牌宽推的默认值。 */
+.hand.grouped .card .cface .crank {
+  display: inline; font-size: var(--fs, calc(var(--cw) * 0.42)); letter-spacing: -.4px;
+}
+.hand.grouped .card .cface .csuit {
+  display: inline; font-size: calc(var(--fs, calc(var(--cw) * 0.42)) * 0.8);
+}
+/* 大王/小王也用小票同样的字号 —— 用户要求"牌的字体大小要一样才美观"。
+   "大王"是两个汉字，字号一致时宽度约 = 2×字号，在本项目的牌宽下放得下
+   （CW 下限 13px 时 2 字 18px 会略挤，所以只给 0.95 而不是 1，肉眼已看不出差别）。 */
+.hand.grouped .card.joker .cface .crank { font-size: calc(var(--fs, calc(var(--cw) * 0.42)) * 0.95); }
+.hand.grouped .card.joker .cface .csuit { font-size: calc(var(--fs, calc(var(--cw) * 0.42)) * 0.8); }
+.hand.grouped .card.wild::after { font-size: calc(var(--cw) * 0.24); right: 2px; bottom: 1px; }
+/* 牌型标注（王/炸/顺子…）已按用户要求整块去掉 —— 它每列占 20px 高度，
+   去掉后这些高度全部还给叠压步长，一组多张时露出的点数条更宽。 */
+
+/* 选中：只向上微微凸起（用户要求）。
+   原来向右平移 16px 会把牌推进相邻列里藏起来，多点几张就互相盖住看不见了。
+   注意这里**不能**提升 z-index：抬到最上层后，它的牌身（整张高度）会把它
+   下面那张只露 20px 的「点数+花色」条整个盖掉 —— 又变成"有的会隐藏"。
+   所以保持列内天然层序，改用「绿色描边 + 牌面条带染色」来标记选中。
+
+   抬起幅度必须由 JS 按这一列的叠压步长给（--sel-up）：固定 5px 在步长只有
+   6~9px 的列里会盖掉上面那张几乎整条可点的区域，表现为"选了两三张之后，
+   上面那张就点不动、取消不掉"（用户实测）。 */
+/* 手机点一下就会粘住 :hover —— 任何上抬都会盖住下一张的条带。
+   悬停只改阴影，不改位置。 */
+.hand.grouped .card:hover { transform: none; }
+.hand.grouped .card.sel {
+  /* 位置不动（不再 translateY）—— 选中只靠视觉：粗绿边 + 亮绿底 + 光晕 + 左上角勾。
+     动一下位置就会盖住上一张的条带，用户会以为"后面那张缩下去了"。 */
+  transform: none;
+  border-color: var(--green);
+  background: linear-gradient(158deg, #eafff6 0%, #cdf0e0 62%, #b3e3cd 100%);
+  /* z-index 必须保持默认：叠压列是靠"下一张盖住上一张的下半截"自然形成的，
+     给选中那张 z-index:60 会让它整张浮到下一张上面，
+     把下面两张的条带全挡死（用户实测："选最上面那张就把后面两张挡住了"）。
+     选中只靠粗绿边 + 亮绿底 + 光晕 + ✓ 勾表达，不动层叠顺序。 */
+  box-shadow: 0 0 0 3px var(--green), 0 6px 16px rgba(10, 160, 110, .55), var(--shadow-sm);
+}
+.hand.grouped .card.sel::before {
+  /* 角标显示"第几张选中"，比 ✓ 更能表达数量。
+     选四张时角标 1/2/3/4 一目了然（用户实测：光打勾看不出选了几个）。 */
+  content: attr(data-ord);
+  position: absolute; right: 1px; top: 0;
+  min-width: 13px; height: 13px; padding: 0 2px;
+  border-radius: 7px; background: var(--green);
+  font-size: 10px; font-weight: 900; line-height: 13px; text-align: center;
+  color: #fff;
+}
+.hand.grouped .card.drop-target { box-shadow: 0 0 0 2.5px var(--orange); }
+
+/* ---------------- 扑克牌 ---------------- */
+.card {
+  position: relative; flex: 0 0 auto;
+  width: 58px; height: 82px; border-radius: 7px;
+  background: linear-gradient(158deg, #fffefb 0%, #f7f1e3 62%, #ece2cd 100%);
+  border: 1px solid #c9bda4;
+  box-shadow: var(--shadow-sm), inset 0 0 0 1px rgba(255, 255, 255, .85);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+/* 牌面只留左上角「点数 + 花色」——去掉牌面中间的大花色。
+   中间那块既杂乱，又会在叠压时和相邻牌互相遮挡看不清。
+   .cface 把点数+花色包在一起，纵向叠压时改成并排（见 .hand.grouped）。 */
+.cface { position: absolute; top: 4px; left: 6px; }
+.cface .crank {
+  display: block;
+  font-size: 22px; font-weight: 800; line-height: 1; letter-spacing: -.5px;
+}
+.cface .csuit {
+  display: block;
+  font-size: 18px; line-height: 1; margin-top: 3px;
+}
+.card.red { color: var(--red); }
+.card.black { color: #1b1b1f; }
+.card.gold { color: var(--gold-2); }
+
+/* 级牌：金色描边；逢人配：绿金双圈 + 角标 */
+.card.level { box-shadow: 0 0 0 2px var(--gold-2), var(--shadow-sm); }
+.card.wild {
+  box-shadow: 0 0 0 2px var(--green), 0 0 0 4px var(--gold), var(--shadow-sm);
+}
+.card.wild::after {
+  content: '★'; position: absolute; right: 5px; bottom: 3px;
+  font-size: 14px; color: var(--gold-2);
+}
+.card.joker .cface .crank { font-size: 20px; }
+.card.joker .cface .csuit { font-size: 16px; margin-top: 2px; }
+
+/* 打出的牌小一号，避免牌桌拥挤 */
+.played .card, .center-play .card { width: 44px; height: 62px; border-radius: 6px; }
+.played .card .cface, .center-play .card .cface { top: 3px; left: 4px; }
+.played .card .cface .crank, .center-play .card .cface .crank { font-size: 17px; }
+.played .card .cface .csuit, .center-play .card .cface .csuit { font-size: 14px; margin-top: 2px; }
+.played .card.wild::after, .center-play .card.wild::after { font-size: 11px; right: 3px; }
+
+/* ---------------- 操作条 ---------------- */
+.actionbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 14px;
+  background: rgba(4, 26, 20, .72);
+  border: 1px solid rgba(242, 193, 78, .26);
+  border-radius: var(--radius);
+  flex: 0 0 auto;
+}
+.actionbar .spacer { flex: 1; }
+
+/* ===== 右栏底部操作区（出牌 / 过牌两个大按钮）===== */
+.side .actionbar.side-actions {
+  flex-direction: column; align-items: stretch; gap: 6px;
+  padding: 8px 9px; border-radius: 0; border: 0;
+  border-top: 2px solid rgba(242, 193, 78, .45);
+  background: linear-gradient(180deg, rgba(6, 32, 25, .92), rgba(4, 22, 17, .96));
+  flex: 0 0 auto;
+}
+.side-actions .turn-flag { text-align: center; font-size: 11px; padding: 1px 0; }
+.side-actions .spacer { display: none; }
+.side-actions .btn-row { display: flex; gap: 8px; }
+.side-actions .btn-row .btn {
+  flex: 1 1 0; min-width: 0; min-height: 40px; font-size: 15px; font-weight: 800;
+  padding: 0 4px; letter-spacing: 1px;
+}
+/* 标签行里的「看提示」——做成金色小按钮，跟三个标签区分开 */
+/* 标签绝不许换行：右栏只有 191px，三个标签 + 看提示必须挤在一行 */
+.tabs .tab { white-space: nowrap; font-size: 12px; padding: 11px 4px; letter-spacing: 0; }
+.tabs .hint-tab {
+  flex: 0 0 auto; margin: 5px 6px 5px 0; padding: 6px 7px; font-size: 11px; white-space: nowrap;
+  border-radius: 8px; background: linear-gradient(180deg, #ffd979, #e8a92c);
+  color: #3b2606; font-weight: 800; border: 0;
+}
+.tabs .hint-tab:active { transform: translateY(1px); }
+.turn-flag { font-size: 13px; color: #9fd0bd; font-weight: 600; }
+.turn-flag.mine { color: var(--gold); text-shadow: 0 0 12px rgba(242, 193, 78, .5); }
+
+/* ---------------- 右侧面板 ---------------- */
+.side {
+  display: flex; flex-direction: column; min-height: 0;
+  background: linear-gradient(180deg, rgba(251, 246, 234, .98), rgba(240, 230, 210, .98));
+  border-radius: var(--radius); overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  border: 2px solid rgba(242, 193, 78, .45);
+}
+.tabs { display: flex; flex: 0 0 auto; background: linear-gradient(180deg, #0a3b2d, #072b21); }
+.tab {
+  flex: 1; padding: 11px 6px; border: 0; cursor: pointer;
+  background: transparent; color: #8fbfae;
+  font-size: 13px; font-weight: 700; font-family: inherit;
+  border-bottom: 3px solid transparent;
+}
+.tab:hover { color: #dff6ec; }
+.tab.active { color: var(--gold); border-bottom-color: var(--gold); background: rgba(242, 193, 78, .1); }
+
+.panel { display: none; overflow-y: auto; padding: 13px; flex: 1 1 auto; min-height: 0; }
+.panel.active { display: block; }
+.panel::-webkit-scrollbar { width: 9px; }
+.panel::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, .22); border-radius: 5px; }
+.empty { color: #5b645c; font-size: 13px; line-height: 1.75; padding: 10px 4px; }
+
+/* 方案卡片 */
+.opt {
+  border: 2px solid #ddd2ba; border-radius: 10px;
+  margin-bottom: 7px; overflow: hidden; background: #fffdf7;
+}
+.opt.rank1 { border-color: var(--green); box-shadow: 0 0 0 3px rgba(10, 160, 110, .14); }
+.opt.rank2 { border-color: var(--blue); }
+.opt.rank3 { border-color: var(--orange); }
+/* 方案卡表头：必须能换行。
+   坑：`.opt-title { flex: 1 }` 的 flex 基准是 0，窄栏里"①"(25px) 和
+   "推荐指数"(84px) 先占位后，标题只剩 26px —— 中文可以在任意字符间断行，
+   于是标题被挤成"一个字一行"（实测 813×360 手机上 26×126、5 行，很难看）。
+   改成：第一行放 序号 + 推荐指数，第二行让标题独占整宽。宽面板下标题也只有一行，
+   不会变高。 */
+.opt-head {
+  display: flex; align-items: center; gap: 6px; row-gap: 3px;
+  flex-wrap: wrap; padding: 6px 9px; background: #f4ecdb;
+}
+.opt.rank1 .opt-head { background: linear-gradient(120deg, #d9f7ec, #eefaf5); }
+.opt-rank {
+  order: 1; width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto;
+  display: grid; place-items: center; font-weight: 800; font-size: 12px;
+  background: #cfc4ab; color: #4d4231;
+}
+.opt.rank1 .opt-rank { background: var(--green); color: #fff; }
+.opt.rank2 .opt-rank { background: var(--blue); color: #fff; }
+.opt.rank3 .opt-rank { background: var(--orange); color: #fff; }
+.opt-title {
+  order: 3; flex: 1 1 100%; min-width: 0;
+  font-weight: 700; font-size: 12px; color: #22322c; line-height: 1.25;
+  overflow-wrap: break-word;
+}
+.opt-score {
+  order: 2; margin-left: auto; flex: 0 0 auto;
+  font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+  background: #e9dfc9; color: #6b5c42; white-space: nowrap;
+}
+.opt.rank1 .opt-score { background: rgba(10, 160, 110, .16); color: #067a53; }
+.opt-body { padding: 5px 9px 7px; }
+.opt-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.tag {
+  font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+  background: #eae0cb; color: #6b5c42;
+}
+.tag.好 { background: rgba(10, 160, 110, .18); color: #067a53; }
+.tag.风险 { background: rgba(216, 30, 44, .16); color: #a8121c; }
+.reasons { margin: 0; padding: 0; list-style: none; }
+/* 每条理由最多 2 行 —— 用户反复要求"理由精炼、字数尽量少"。
+   右栏正文区只有 199px 高，一条理由写 4~5 行的话一张卡就 500+px，
+   一屏连一个方案都看不完，等于没法比方案。 */
+.reasons li {
+  position: relative; padding-left: 13px; margin-bottom: 4px;
+  font-size: 11.8px; line-height: 1.5; color: #38443e;
+  /* 最多 2 行，但必须用**省略号**收尾。
+     旧写法 max-height:36px + overflow:hidden 是硬切 —— 用户看到的是
+     "读牌：对家② 抢到发"，像写错了，其实只是没显示完。 */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; word-break: break-word;
+}
+.reasons li::before {
+  content: ''; position: absolute; left: 3px; top: 6px;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--green);
+}
+.reasons li.record::before { background: var(--blue); }
+.reasons li.calc::before   { background: var(--purple); }
+.reasons li.cost::before   { background: var(--orange); }
+.reasons li.warn::before   { background: var(--red); }
+/* 方案里的牌：**只放一排**（nowrap），靠负 margin 叠压，
+   牌多（顺子 5 张 / 钢板 6 张 / 炸弹 8 张）也绝不折行把文字挤走。 */
+.opt-cards { display: flex; flex-wrap: nowrap; overflow: hidden; margin: 7px 0 5px; cursor: pointer; }
+.opt-cards .card { width: 27px; height: 35px; border-radius: 4px; flex: 0 0 auto; margin-left: -9px; }
+.opt-cards .card:first-child { margin-left: 0; }
+.opt-cards .card .cface { top: 1px; left: 2px; right: 1px; }
+.opt-cards .card .cface .crank { font-size: 12.5px; letter-spacing: -.6px; }
+.opt-cards .card .cface .csuit { font-size: 9px; margin-top: 0; }
+.opt-cards .card.wild::after { font-size: 8px; right: 1px; bottom: 0; }
+/* 方案里的点数范围（纯文字，不再画小牌图 —— 小牌放不下"点数+花色"两个字符） */
+/* 方案标签并进理由列表第一行 */
+.reasons li.tagline {
+  list-style: none; margin-left: -14px; margin-bottom: 3px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px;
+  font-size: 11px; color: #5b645c;
+}
+/* 标签去掉胶囊底和内边距：右栏太窄，两个胶囊各占一行会把推理文字全部挤出可视区 */
+.reasons li.tagline .tag {
+  margin: 0; background: none !important; padding: 0; border-radius: 0;
+  font-size: 10.5px; font-weight: 700;
+}
+.opt-plain {
+  margin-top: 6px; font-size: 11.5px; color: #4a5348; cursor: pointer;
+  text-decoration: underline dotted rgba(0, 0, 0, .35);
+}
+.opt-plain:active { color: #0a3b2d; }
+
+/* 记牌面板 */
+.mem-sec { margin-bottom: 15px; }
+.mem-sec h4 {
+  margin: 0 0 8px; font-size: 12px; color: #6b5c42;
+  letter-spacing: .8px; text-transform: none;
+  display: flex; align-items: center; gap: 7px;
+}
+.mem-sec h4::after { content: ''; flex: 1; height: 1px; background: #ddd2ba; }
+.mem-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.mem-cell {
+  border: 1.5px solid #ddd2ba; border-radius: 8px; padding: 5px 3px;
+  text-align: center; background: #fffdf7;
+}
+.mem-cell .k { font-size: 13px; font-weight: 800; color: #22322c; }
+.mem-cell .v { font-size: 10.5px; color: #6b5c42; font-variant-numeric: tabular-nums; }
+.mem-cell.dead { background: #f0eeea; border-color: #d8d4cc; opacity: .62; }
+.mem-cell.dead .k { color: #a09a90; text-decoration: line-through; }
+.mem-cell.key { border-color: var(--gold-2); background: #fff8e4; }
+.mem-cell.mine { border-color: var(--green); background: #f0fbf6; }
+.mem-bar { height: 4px; border-radius: 2px; background: #e6dcc6; margin-top: 3px; overflow: hidden; }
+.mem-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--green), var(--gold)); }
+
+.seat-card {
+  border: 1.5px solid #ddd2ba; border-radius: 10px; padding: 9px 11px;
+  margin-bottom: 8px; background: #fffdf7;
+}
+.seat-card.teammate { border-color: rgba(47, 111, 237, .5); background: #f2f7ff; }
+.seat-card.out { opacity: .6; }
+.seat-card .sc-head { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+.seat-card .sc-head b { font-size: 13px; color: #22322c; }
+.seat-card .sc-head .n { font-size: 11px; color: #6b5c42; }
+.danger-pill {
+  font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+  background: rgba(10, 160, 110, .16); color: #067a53; margin-left: auto;
+}
+.danger-pill.mid { background: rgba(239, 125, 24, .18); color: #a8580a; }
+.danger-pill.high { background: rgba(216, 30, 44, .16); color: #a8121c; }
+.seat-card .advice { font-size: 11.5px; color: #6b5c42; margin-bottom: 5px; }
+.struct-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.struct-list span {
+  font-size: 11px; padding: 2px 7px; border-radius: 6px;
+  background: #f0e6d2; color: #4d4231; border: 1px solid #ddd2ba;
+}
+.struct-list span b { font-weight: 800; margin-right: 3px; color: #22322c; }
+
+/* 复盘 */
+.rv-item {
+  border-left: 4px solid var(--green); background: #fffdf7;
+  border-radius: 0 9px 9px 0; padding: 9px 12px; margin-bottom: 10px;
+  border-top: 1px solid #ece2cd; border-right: 1px solid #ece2cd; border-bottom: 1px solid #ece2cd;
+}
+.rv-item.bad { border-left-color: var(--orange); }
+.rv-item .rv-head { font-size: 12px; font-weight: 800; margin-bottom: 5px; color: #22322c; }
+.rv-item .rv-body { font-size: 12.3px; line-height: 1.65; color: #38443e; }
+.rv-item .rv-best { margin-top: 6px; font-size: 11.8px; color: #6b5c42; }
+
+/* ---------------- Toast / Modal ---------------- */
+.toast {
+  position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%) translateY(18px);
+  background: rgba(6, 30, 23, .95); color: #fff6e0;
+  border: 1px solid rgba(242, 193, 78, .45);
+  padding: 10px 20px; border-radius: 10px; font-size: 13.5px;
+  opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease;
+  z-index: 900; max-width: 76vw; text-align: center;
+}
+.toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.bad { border-color: rgba(216, 30, 44, .8); background: rgba(72, 8, 14, .96); }
+
+.modal {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0, 0, 0, .62); backdrop-filter: blur(3px);
+  display: none; place-items: center;
+  padding: 10px;                       /* 别贴屏幕边 */
+}
+.modal.on { display: grid; }
+.modal-box {
+  background: var(--paper); border-radius: 15px; padding: 22px 24px;
+  min-width: 330px; max-width: 520px; box-shadow: var(--shadow-lg);
+  border: 3px solid var(--gold-2);
+  /* 进贡/还贡的"为什么这样还"能写很长 —— 但**不能整框滚**：
+     整框滚的话「知道了」被推到内容最底下，用户得滑到最后才找得到按钮。
+     改成：框自身固定高度、只有中间的正文滚，按钮钉在底部常亮。 */
+  max-height: 88vh;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.modal-box h3 { margin: 0 0 10px; font-size: 17px; color: #22322c; flex: 0 0 auto; }
+.modal-box #modal-body {
+  font-size: 13.5px; line-height: 1.8; color: #38443e; white-space: pre-wrap;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
+}
+.modal-box #modal-body::-webkit-scrollbar { width: 7px; }
+.modal-box #modal-body::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, .22); border-radius: 4px; }
+/* 「知道了」永远在框底可见：不参与滚动，上面加一条分隔线 */
+.modal-box .btn { margin-top: 12px; width: 100%; flex: 0 0 auto;
+  box-shadow: 0 -8px 12px -10px rgba(0, 0, 0, .45); }
+
+/* ============================================================
+   过牌 / 当前出牌人 / 本墩最大（都显示在各家自己的方位，中间不重复）
+   ============================================================ */
+.passed-mark {
+  display: none;
+  margin: 3px auto 0; padding: 2px 11px; border-radius: 20px;
+  font-size: 12.5px; font-weight: 800; letter-spacing: 1.5px;
+  color: #2a0b00; white-space: nowrap;
+  background: linear-gradient(180deg, #ffd166, #f0a92e);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .55), 0 0 15px rgba(255, 196, 64, .75);
+}
+.passed-mark.on { display: block; animation: passPop .26s ease-out; }
+@keyframes passPop { from { transform: scale(.55); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 当前该谁出牌：整块虚线呼吸框 */
+.seat.is-turn, .me.is-turn { position: relative; }
+.seat.is-turn::before, .me.is-turn::before {
+  content: ''; position: absolute; inset: -5px; border-radius: 13px;
+  border: 2px dashed rgba(242, 193, 78, .9);
+  pointer-events: none;
+  animation: turnPulse 1.5s ease-in-out infinite;
+}
+@keyframes turnPulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+
+/* 本墩最大者：金色描边 */
+.seat.is-best .seat-info, .me.is-best .handbar { box-shadow: 0 0 0 2px var(--gold); }
+.badge.lead { background: var(--gold); color: #3a1c00; font-weight: 800; }
+
+/* ============================================================
+   本局结算 + 高亮的「继续下一局」
+   ============================================================ */
+.round-summary {
+  margin-bottom: 10px; padding: 11px 12px; border-radius: 10px;
+  background: linear-gradient(180deg, #0d7a54, #075a3d);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 20px rgba(242, 193, 78, .38);
+}
+.round-summary .rs-head { font-size: 15.5px; font-weight: 800; color: var(--gold); line-height: 1.5; }
+.round-summary .rs-body {
+  margin-top: 7px; font-size: 12px; color: #d8f2e6; line-height: 1.7; white-space: pre-wrap;
+}
+.btn-next {
+  width: 100%; margin-bottom: 12px; padding: 17px 10px;
+  font-size: 18px; font-weight: 900; letter-spacing: 1.5px;
+  animation: nextPulse 1.8s ease-in-out infinite;
+}
+@keyframes nextPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(255, 255, 255, .25), 0 0 15px rgba(242, 193, 78, .4); }
+  50% { box-shadow: 0 0 0 3px rgba(255, 255, 255, .5), 0 0 26px rgba(242, 193, 78, .85); }
+}
+
+/* ---- 一局结束：整条操作条换成一个巨大的「继续下一局」----------------
+   用户反馈原来只挂在右侧窄栏里那个提示太小、不吸引人点。
+   刚出完牌视线就在操作条上，所以把这里整体变成按钮，占满左栏整宽。 */
+/* ===== 一局结束：牌桌正中弹出「继续下一局」（绿色高亮 + 呼吸光）===== */
+.next-cta { display: none; }
+.next-overlay {
+  position: absolute; inset: 0; display: none;
+  align-items: center; justify-content: center;
+  z-index: 40; pointer-events: none; border-radius: var(--radius);
+  background: radial-gradient(circle at 50% 45%, rgba(6, 32, 25, .5), rgba(4, 20, 15, .76));
+}
+.table.is-over .next-overlay { display: flex; }
+.next-overlay .next-cta {
+  display: block; pointer-events: auto;
+  padding: 18px 46px; font-size: 24px; font-weight: 900; letter-spacing: 2px;
+  border-radius: 16px; border: 3px solid #b9f7d6; color: #06291b;
+  background: linear-gradient(180deg, #5ef2a4, #12a95c);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .5), 0 0 0 9px rgba(94, 242, 164, .16);
+  animation: nextPulse 1.5s ease-in-out infinite;
+}
+@keyframes nextPulse {
+  0%, 100% { transform: scale(1);
+    box-shadow: 0 16px 44px rgba(0,0,0,.5), 0 0 0 9px rgba(94,242,164,.16); }
+  50% { transform: scale(1.045);
+    box-shadow: 0 16px 44px rgba(0,0,0,.5), 0 0 0 16px rgba(94,242,164,.06); }
+}
+
+.actionbar.round-over {
+  padding: 0; border: 0; background: none; box-shadow: none; gap: 0;
+}
+.actionbar.round-over > *:not(.next-cta) { display: none; }
+
+.actionbar.round-over .next-cta {
+  display: block; width: 100%; flex: 1 1 auto;
+  padding: 16px 14px;
+  font-size: 23px; font-weight: 900; letter-spacing: 3px;
+  color: #0a2a1e;
+  background: linear-gradient(180deg, #ffdd85, #f2c14e 55%, #d9a326);
+  border: 0; border-radius: 14px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .55);
+  animation: ctaPulse 1.5s ease-in-out infinite;
+}
+@keyframes ctaPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 193, 78, .95), 0 0 18px rgba(242, 193, 78, .5); transform: scale(1); }
+  50%      { box-shadow: 0 0 0 12px rgba(242, 193, 78, 0), 0 0 32px rgba(242, 193, 78, .95); transform: scale(1.015); }
+}
+
+/* 局面推算块：说明"各家手上还可能有什么牌"，是建议的算牌依据 */
+.readout {
+  margin-bottom: 11px; padding: 10px 11px; border-radius: 10px;
+  background: linear-gradient(180deg, #eef7f2, #e2f0e8);
+  border-left: 4px solid var(--green);
+}
+.readout .rd-head {
+  font-size: 12px; font-weight: 800; color: #076246; margin-bottom: 6px;
+}
+.readout .rd-line {
+  font-size: 12.5px; line-height: 1.65; color: #24382f;
+  padding-left: 12px; position: relative; margin-top: 4px;
+}
+.readout .rd-line::before {
+  content: '▸'; position: absolute; left: 0; color: var(--green); font-size: 10px; top: 4px;
+}
+
+/* 理牌方案的选中态 */
+.btn.tiny.on {
+  background: var(--gold); color: #3a1c00; border-color: var(--gold-2); font-weight: 800;
+}
+/* 方案卡里的「用这个方案」 */
+.btn.tiny.opt-use { margin-left: 8px; padding: 3px 9px; font-size: 11px; }
+
+/* ============================================================
+   响应式：平板 / 手机
+   桌面是「牌桌 + 右侧固定 400px 面板」的双栏；窄屏必须改成单栏纵向堆叠，
+   否则固定宽度的侧栏会把牌桌挤没 —— 手机上会整片错位、面板压在牌桌上。
+   ============================================================ */
+
+/* --- 平板 / 小笔记本 --- */
+@media (max-width: 1180px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 330px; }
+  .meta .chip:nth-child(n+5) { display: none; }
+}
+
+/* --- 手机 --- */
+@media (max-width: 900px) {
+  html, body { height: auto; overflow: auto; }
+  body { background-attachment: scroll; }
+  #app { height: auto; min-height: 100vh; }
+
+  /* 顶栏：品牌 + 操作占一行，数值条另起一行横向滚动 */
+  .topbar {
+    flex-wrap: wrap; gap: 8px; padding: 8px 10px;
+    position: sticky; top: 0; z-index: 80;
+  }
+  .brand { gap: 7px; flex: 1 1 auto; min-width: 0; }
+  .logo { width: 30px; height: 30px; font-size: 16px; border-radius: 8px; }
+  .brand-text strong { font-size: 14px; white-space: nowrap; }
+  .brand-text small { display: none; }
+
+  .tools { margin-left: 0; gap: 6px; flex: 0 0 auto; }
+  .sel { font-size: 11px; gap: 4px; }
+  .sel select { padding: 4px 5px; font-size: 11px; max-width: 92px; }
+  .btn { padding: 6px 10px; font-size: 12px; }
+
+  .meta {
+    order: 5; width: 100%;
+    flex-wrap: nowrap; overflow-x: auto;
+    gap: 6px; padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .meta::-webkit-scrollbar { display: none; }
+  .chip { min-width: 54px; padding: 3px 8px; flex: 0 0 auto; }
+  .chip label { font-size: 10px; }
+  .chip b { font-size: 14px; }
+  .meta .chip:nth-child(n+5) { display: flex; }
+
+  /* 单栏纵向堆叠 */
+  .layout {
+    display: flex; flex-direction: column;
+    gap: 10px; padding: 8px; padding-bottom: 76px;   /* 给固定操作条留位置 */
+    min-height: 0;
+  }
+  .table-wrap { flex: 0 0 auto; gap: 8px; }
+
+  /* 牌桌：压缩木框与内边距，三列按比例缩 */
+  .table {
+    padding: 8px; gap: 6px;
+    border-width: 6px; border-radius: 16px;
+    grid-template-columns: minmax(56px, 1fr) minmax(0, 1.7fr) minmax(56px, 1fr);
+    min-height: 278px;
+  }
+  .table::after { inset: 7px; border-radius: 11px; }
+
+  .seat-info { font-size: 10.5px; padding: 3px 7px; gap: 4px; }
+  .seat-info .badge { font-size: 9px; padding: 1px 4px; }
+  .center-status { font-size: 11.5px; }
+  .center-note { font-size: 10px; }
+
+  /* 手牌工具条 */
+  .handbar { flex-wrap: wrap; gap: 6px; padding: 5px 8px; }
+  .hand-tools { gap: 5px; }
+  .btn.tiny { padding: 3px 7px; font-size: 11px; }
+  .hint-text { display: none; }
+  .selected-info { font-size: 11px; }
+
+  /* 牌面缩小：只画左上角点数+花色。
+     分组纵向理牌的牌宽由 JS 按列数自适应，不在这里写死，否则列多会溢出要滑动。 */
+  .card { width: 42px; height: 58px; border-radius: 5px; }
+  .cface { top: 3px; left: 4px; }
+  .cface .crank { font-size: 16px; }
+  .cface .csuit { font-size: 13px; margin-top: 1px; }
+  .card.joker .cface .crank { font-size: 15px; }
+  .card.joker .cface .csuit { font-size: 12px; }
+  .card.wild::after { font-size: 11px; right: 3px; bottom: 2px; }
+
+  .played .card, .center-play .card { width: 30px; height: 42px; border-radius: 4px; }
+  .played .card .cface, .center-play .card .cface { top: 2px; left: 3px; }
+  .played .card .cface .crank, .center-play .card .cface .crank { font-size: 12px; }
+  .played .card .cface .csuit, .center-play .card .cface .csuit { font-size: 10px; margin-top: 1px; }
+
+  /* 分组纵向理牌：牌宽/叠压步长全部由 JS 按列数反推，保证一屏放下、不用滑动 */
+  .hand.grouped { padding: 8px 4px 2px; height: 172px; }
+  /* 选中绝不允许位移：小屏断点里也不能例外。
+     上抬 6px 会盖住上面那张的条带、把下面那张挤出可视区，
+     用户看到的就是"选 3 张时第 4 张自动缩下去"。 */
+  .hand.grouped .card.sel { transform: none; }
+  .passed-mark { font-size: 11px; padding: 1.5px 8px; letter-spacing: 1px; }
+
+  .played .card { margin-left: -19px; }
+  .center-play .card { margin-left: -15px; }
+  .seat-left .played .card, .seat-right .played .card { margin-top: -22px; }
+  .me .played .card { margin-left: -21px; }
+
+  .hand { gap: 2px; padding: 4px 2px 0; }
+  .hand .card:hover { transform: none; }        /* 手机上 hover 会「粘住」 */
+  .hand .card.sel { transform: translateY(-12px); }
+
+  /* 面板跟在牌桌下方，整页纵向滚动，不做内部滚动区 */
+  .side { max-height: none; overflow: visible; }
+  .tab { padding: 10px 4px; font-size: 12.5px; }
+  .panel { overflow: visible; padding: 11px; }
+  .panel .empty { font-size: 12.5px; }
+  .opt-title { font-size: 13px; }
+  .reasons li { font-size: 12.5px; }
+  .mem-grid { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; }
+
+  /* 操作条固定在屏幕底部 */
+  .actionbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 90;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0;
+    background: rgba(4, 26, 20, .96);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    gap: 7px;
+  }
+  .actionbar .btn { flex: 1 1 auto; padding: 11px 6px; font-size: 13.5px; }
+  .actionbar .spacer { display: none; }
+  .turn-flag { display: none; }   /* 太窄放不下，状态改由牌桌中央文字承担 */
+
+  .toast { bottom: 88px; }
+  .modal-box { min-width: 0; width: 90vw; padding: 18px; }
+}
+
+/* --- 小屏手机 --- */
+@media (max-width: 400px) {
+  .sel:nth-of-type(2) { display: none; }   /* 收起「提示模式」，省横向空间 */
+  .chip { min-width: 48px; }
+  .table { min-height: 252px; }
+  .card { width: 38px; height: 53px; }
+  .hand .card .cface .crank { font-size: 15px; }
+  .hand .card .cface .csuit { font-size: 12px; }
+}
+
+/* ---- 竖屏提示：已删除。用户要求"打开就是横屏，不用选"，改用下面的 CSS 旋转 ---- */
+
+/* ======================================================================
+   手机横屏布局：左边出牌、右边建议。
+   两种情况都要命中：
+     ① 手机真的横过来（视口 landscape）
+     ② 手机还竖着（视口 portrait）—— 视口装不下两栏，由文件末尾那条
+        规则把整个 #app 转 90° 呈现，仍然用这套两栏尺寸
+   ====================================================================== */
+@media (orientation: landscape) and (max-height: 640px) and (max-width: 1100px),
+       (orientation: portrait) and (max-width: 640px) {
+  html, body { height: 100%; overflow: hidden; }
+  body { background-attachment: fixed; }
+  #app { height: 100vh; min-height: 0; display: flex; flex-direction: column; }
+
+  /* 顶栏压成一行，高度尽量留给牌桌 */
+  .topbar {
+    flex-wrap: nowrap; gap: 8px; padding: 4px 10px;
+    position: static; border-bottom-width: 1px;
+  }
+  .logo { width: 24px; height: 24px; font-size: 13px; border-radius: 6px; }
+  /* min-width:0 + overflow:hidden：极窄视口下宁可把标题裁掉，
+     也不许文字溢出压到「级牌/局数」这些状态框上（用户截图里就叠在一起了）。 */
+  .brand { gap: 6px; flex: 0 0 auto; min-width: 0; overflow: hidden; }
+  .brand-text strong { font-size: 12.5px; white-space: nowrap; }
+  .brand-text small { display: none; }
+  .meta {
+    order: 0; width: auto; flex: 1 1 auto;
+    overflow-x: auto; gap: 5px; margin: 0 6px;
+    flex-wrap: nowrap; padding-bottom: 0;
+  }
+  .meta::-webkit-scrollbar { display: none; }
+  .chip { min-width: 38px; padding: 1px 6px; }
+  .chip label { font-size: 9.5px; }
+  .chip b { font-size: 12px; }
+  .tools { gap: 5px; margin-left: 0; flex: 0 0 auto; }
+  .sel { font-size: 10.5px; gap: 3px; }
+  .sel select { padding: 3px 4px; font-size: 10.5px; max-width: 84px; }
+  .sel:nth-of-type(2) { display: none; }        /* 提示模式先收起，省横向空间 */
+  .btn { padding: 5px 9px; font-size: 11.5px; }
+
+  /* 两栏：左牌桌 / 右建议。
+     用户要求右栏尽量小、能上下滑动看，把屏幕让给左边的牌局 ——
+     所以右栏只要 24%（最小 170px 保证理由还读得成行），其余全给左栏。 */
+  .layout {
+    flex: 1 1 auto; min-height: 0;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 24%);
+    gap: 8px; padding: 8px 8px 10px;
+  }
+  .table-wrap { flex: 1 1 auto; min-height: 0; gap: 6px; }
+
+  .table {
+    padding: 4px; gap: 4px; border-width: 3px; border-radius: 11px;
+    min-height: 0; overflow: hidden;
+    /* 牌桌内部三列的最小宽度（150+230+150=530px）比手机横屏的左栏还宽，
+       会把 .me 挤窄、连带手牌区变窄。横屏下改成可以自由收缩。 */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+    /* 三行高度全部写死 —— 这是"画面绝对不跳"的根本：
+       第 1 行放对家、第 2 行放上下家与中央、第 3 行放着工具栏 + 我的手牌。
+       第 3 行的高度必须 ≥ 我出的牌 + 工具栏 + 手牌，装不下手牌就会往下溢出、
+       被牌桌下边框切掉（用户圈出来的就是这块）。手牌本身改成 flex 自适应，
+       所以即使还差几像素也不会再溢出。 */
+    /* 行高分配（踩过两次坑，写清楚）：
+       · 第 2 行给 50px：侧座位"标签 17 + 间距 3 + 牌 29 = 49px"竖排才放得下；
+       · 第 3 行（我 + 手牌）必须是 minmax(0, 1fr) —— 三行 + 两段行间距(gap) 之和
+         不能超过表格高度，否则第三格整体下沉、手牌底部被牌桌切掉
+         （用户："下面的牌我的牌手牌又被遮挡"）。写成固定值(155px)就会溢出 15px ✗，
+         用 1fr 让它吃掉余量，永远不可能溢出 ✓。 */
+    /* 三行收紧 6px：开局时对家和上/下家都还没出牌，42/46 就够（标签 17 + 牌 26），
+       省下的高度全部给手牌 —— 手牌每张露出的条带和字号就能跟着变大。 */
+    grid-template-rows: 44px 46px minmax(0, 1fr);
+  }
+  /* 出的牌必须一排在一条水平线上，且都不许换行。
+     坑①：这里原来留着一条旧规则 `margin-top: -17px`（当年上下家是"竖着码一列"
+     的布局残留），横屏改成横向叠放后它还在，把每张牌整体往上顶 17px、牌高也变
+     → 和相邻列错位，看着就是"出的牌上下不齐"（用户截图标出来的）。
+     坑②：`.played` 基线是 `flex-wrap: wrap`，6 张牌叠起来一旦超出容器宽度就会
+     折到第二行，折上去的那张自然上下错位。 */
+  .played { height: 29px; align-items: center; flex-wrap: nowrap; }
+  .seat-left .played .card, .seat-right .played .card { margin-top: 0; }
+  /* "不要"标记改成绝对定位 —— 它原本是 display:none/block 切换，一出现就把
+     所在行撑高 16px，正是画面抖动的主要来源之一。 */
+  .seat, .me { position: relative; }
+  /* .me 必须是 flex 纵向，手牌的"吃掉剩余高度"才生效。
+     坑：它是 display:block 时，手牌上的 flex:1 完全没有意义，而 height:auto
+     会让牌高等于内容高 → 与 JS 按 clientHeight 反推尺寸形成回环，越算越小
+     （实测缩到 15px 牌宽 / 8px 字号，整手牌糊成一堆小方块）。 */
+  .me { display: flex; flex-direction: column; gap: 2px; }
+  .passed-mark {
+    display: block; visibility: hidden;
+    position: absolute; top: -1px; right: 2px; margin: 0; z-index: 6;
+  }
+  .passed-mark.on { visibility: visible; }
+  /* 工具栏高度直接等于手牌少掉的高度，所以压到最小：字号/内边距都收。 */
+  .handbar { padding: 0 4px; gap: 2px; }
+  .handbar .btn.tiny { padding: 2px 6px; font-size: 10.5px; line-height: 1.15; }
+  .handbar .selected-info { font-size: 10.5px; }
+  .actionbar { padding: 2px 6px; }
+  .topbar { padding: 2px 6px; }
+  .topbar .chip { padding: 2px 7px; min-width: 52px; }
+  .seat-info { font-size: 10.5px; padding: 1px 5px; gap: 3px; line-height: 1.2;
+    /* 标签必须单行：它一旦折成两行，座位那一格就被撑高，
+       多出来的高度会把上下家出的牌挤出格子在工具栏上重叠。 */
+    flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+  .seat-info .nm, .seat-info .cnt { white-space: nowrap; }
+  .seat-info .badge { flex: 0 0 auto; }
+  .seat-info .badge { font-size: 9.5px; padding: 1px 4px; }
+  .center-status { font-size: 10.5px; }
+  .center-note { display: none; }
+  .passed-mark { font-size: 10px; padding: 1px 6px; letter-spacing: .5px; }
+
+  /* 上下家出的牌原本是竖列叠放，出一组顺子就要 100px 高 —— 手机横屏中间
+     那一行根本没这么高，会把它自己的座位标签压住（实测上家标签被牌盖掉）。
+     横屏改成横向叠放，高度恒定一张牌高。 */
+  .seat-left .played, .seat-right .played { flex-direction: row; flex-wrap: nowrap; }
+  /* 侧座位（上家/下家）：**竖排**（标签在上、牌在下）。
+     踩过的坑：曾经为了不压扁标签改成横排，结果"标签 103 + 徽标 44 + 牌 57"=214px
+     塞不进 177px 的格子，标签被顶出去、被右栏盖住（用户："下家的牌被挤压了看不见右边"）。
+     现在改成：竖排 + 中间那一行加高到 50px（见 grid-template-rows），
+     标签 17 + 间距 3 + 牌 29 = 49px，正好放下。 */
+  .seat-left, .seat-right { flex-direction: column; align-items: center; gap: 1px; }
+  .seat-left .seat-info, .seat-right .seat-info { flex: 0 0 auto; max-width: 100%; }
+  .seat-left .played .card, .seat-right .played .card { margin-left: -6px; margin-top: 0; }
+  .seat-left .played .card:first-child, .seat-right .played .card:first-child { margin-left: 0; }
+
+  /* 用户反馈：“对方三家出的牌左右被严重压缩了，看不清楚”。
+     根因：牌宽只有 20px、还叠了 -15px → 每张只露 5px，只剩一条竖线；
+     上家那手 JJQQKK 在手机上就是一条糊掉的色带。
+     改法不是把牌放大（垂直空间不允许：多 1px 就少 1px 手牌），
+     而是**把叠压量收掉** —— 露出的部分从 5px 提到 16px（+220%），
+     牌宽只从 20 加到 23，字号 10 → 11.5 让“10/J/Q/K”两字符挤得下。 */
+  .played .card, .center-play .card { width: 23px; height: 30px; border-radius: 3px; }
+  .played .card .cface, .center-play .card .cface { top: 2px; left: 3px; }
+  .played .card .cface .crank, .center-play .card .cface .crank { font-size: 11.5px; }
+  .played .card .cface .csuit, .center-play .card .cface .csuit { font-size: 9.5px; margin-top: 0; }
+  .played .card { margin-left: -7px; }
+  .center-play .card { margin-left: -8px; }
+  .me .played .card { margin-left: -9px; margin-top: 0; }
+
+  /* 手牌区高度改成"吃掉第 3 行剩下的空间"，不再写死。
+     写死的话：我出的牌一出现就把手牌顶下去，手牌溢出第 3 行、被牌桌下边框切掉
+     （用户圈出来的就是这块）。flex 自适应后手牌永远在牌桌里，宁可小一点也不切。
+     牌宽/字号由 app.js 按这个实际高度反推，所以高度变了会自动重算。 */
+  .hand.grouped { flex: 1 1 auto; min-height: 44px; height: auto; padding: 3px 4px 0; }
+  .hand { gap: 1px; padding: 3px 2px 0; }
+  .hand .card:hover { transform: none; }
+  .hand .card.sel { transform: translateY(-11px); }
+  .hand.grouped .card.sel { transform: none; }   /* 选中绝不位移 */
+  /* 高度必须钉死："已选 N 张 · 单张 ✓" 一变长，这行就从 24px 涨到 26px，
+     手牌容器高度跟着少 2px → 牌面尺寸重算 → 整手牌重排、位置乱跳，
+     用户会点不到刚瞄好的那张（实测：点选后各列顶端 235→232 全移位）。 */
+  .handbar { height: 22px; box-sizing: border-box; flex: 0 0 auto;
+    padding: 0 6px; gap: 5px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+  .handbar .selected-info { white-space: nowrap; }
+  .hand-tools { gap: 4px; }
+  .btn.tiny { padding: 2px 6px; font-size: 10px; }
+  .hint-text { display: none; }
+  .selected-info { font-size: 10px; }
+
+  /* 操作条回到文档流（竖屏时是 fixed 钉底，横屏要放进左栏） */
+  .actionbar {
+    position: static; padding: 6px 8px; gap: 6px;
+    border-radius: 10px; border-width: 1px;
+  }
+  .actionbar .btn { flex: 1 1 auto; padding: 7px 8px; font-size: 12px; }
+  .actionbar .spacer { display: none; }
+  .turn-flag { display: none; }
+  /* 局终大按钮：横屏操作条只有 ~46px，压扁一点但仍要醒目 */
+  .actionbar.round-over .next-cta { padding: 10px 12px; font-size: 19px; letter-spacing: 2px; border-radius: 10px; }
+
+  /* 右栏面板：窄了以后必须能顺畅上下滑动，并把滚动条露出来当提示 */
+  .side { max-height: none; min-height: 0; }
+  .tabs { flex: 0 0 auto; }
+  .tab { padding: 7px 2px; font-size: 11px; }
+  .panel {
+    padding: 8px 8px 14px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin; scrollbar-color: rgba(242, 193, 78, .6) rgba(255, 255, 255, .07);
+  }
+  .panel::-webkit-scrollbar { width: 5px; }
+  .panel::-webkit-scrollbar-thumb { background: rgba(242, 193, 78, .6); border-radius: 3px; }
+  .panel::-webkit-scrollbar-track { background: rgba(255, 255, 255, .07); border-radius: 3px; }
+  .panel .empty { font-size: 11px; }
+  .opt { padding: 7px 8px; }
+  .opt-title { font-size: 12px; }
+  .reasons li { font-size: 11px; line-height: 1.55; }
+  .readout { padding: 7px 8px; margin-bottom: 7px; }
+  .readout .rd-head { font-size: 10.5px; }
+  .readout .rd-line { font-size: 11px; line-height: 1.5; }
+  .mem-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 3px; }
+
+  /* toast 不能停在底部：横屏下底部就是手牌区，提示一弹就把整手牌盖住
+     （用户实测"整理好的牌未完全显示"）。挪到牌桌中间那片空地上，
+     并限宽在中间列，不压左右两家的信息。 */
+  .toast { bottom: auto; top: 27%; max-width: 52vw; padding: 7px 14px; font-size: 12px; }
+}
+
+/* ======================================================================
+   手机竖屏：整个 app 用 CSS 转 90° 直接以横屏呈现 ——
+   用户要求"打开就是横屏，不用选竖屏还是横屏"。
+   视口（如 390×844）装不下两栏，所以把 #app 的尺寸换成 100vh×100vw
+   （即 844×390）再旋转，旋转后正好铺满竖屏视口。
+   用户把手机真的横过来时视口变成 landscape，上面那条横屏媒体查询直接命中，
+   本条不再匹配 → 旋转自动失效，切回正常横屏。两条路径的尺寸完全一致。
+   注意：旋转后 app 的"高度"对应视口**宽度**，所以这里所有 vh 都要换成 vw。
+   ====================================================================== */
+@media (orientation: portrait) and (max-width: 640px) {
+  #app {
+    position: fixed; top: 0; left: 0;
+    width: 100vh; height: 100vw;
+    transform: rotate(90deg) translateY(-100%);
+    transform-origin: 0 0;
+    /* 旋转后 app 的四边分别对着手机的：上↔右、右↔下、下↔左、左↔上，
+       所以安全区也要跟着换，否则全屏时状态栏会压住左边那列（其实是手机的顶边）。 */
+    padding: env(safe-area-inset-right) env(safe-area-inset-bottom)
+             env(safe-area-inset-left) env(safe-area-inset-top);
+  }
+  .hand.grouped { height: clamp(104px, 28vw, 138px); }
+}
+
+/* ==================== PWA「添加到桌面」引导条 ====================
+   位置故意放在牌桌中间（和 .toast 同一片空白区）：横屏下顶部是顶栏、
+   底部是手牌和操作条，只有中间是空的，放这里不挡任何要操作的东西。
+   只在"能用但还没装"时出现，点 × 或装好后永久不再出现。 */
+.pwa-tip {
+  position: fixed; left: 50%; top: 26%; transform: translateX(-50%);
+  display: none; align-items: center; gap: 10px;
+  max-width: 62vw; padding: 9px 12px 9px 14px;
+  background: linear-gradient(180deg, #14513c, #0b3226);
+  border: 1px solid rgba(242, 193, 78, .55);
+  border-radius: 12px; z-index: 940;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  color: #f4f1e8; font-size: 13px; line-height: 1.45;
+}
+.pwa-tip.on { display: flex; }
+.pwa-tip-txt { flex: 1 1 auto; }
+.pwa-tip .btn.tiny { flex: 0 0 auto; white-space: nowrap; }
+.pwa-tip-x {
+  flex: 0 0 auto; width: 22px; height: 22px; line-height: 18px;
+  background: transparent; border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 50%; color: #cfd8d2; font-size: 15px; cursor: pointer; padding: 0;
+}
+.pwa-tip-x:hover { color: #fff; border-color: rgba(255, 255, 255, .6); }
+
+/* 横屏小屏：引导条缩小字号，避免和顶栏/手牌抢地方 */
+@media (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
+  .pwa-tip { top: 24%; font-size: 11.5px; padding: 7px 10px 7px 12px; max-width: 66vw; }
+  .pwa-tip-x { width: 19px; height: 19px; line-height: 15px; font-size: 13px; }
+}
+
+/* 手牌出完后的占位：以前这里是彻底空白，看着像"界面坏了" */
+.hand-done {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  color: #9fd8b8; font-size: 13px; letter-spacing: 1px;
+}
+@media (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
+  .hand-done { font-size: 12px; }
+}
+
+/* 「压不过，只能过牌」提示：必须压在米白面板上看清。
+   原来用浅金 #ffd479，和 .side 的米白底对比度只有约 1.4:1 —— 完全看不见。
+   规则：**深色字配浅色底、浅色字配深色底**，别反着来。 */
+.no-legal {
+  color: #7a3b00;
+  background: linear-gradient(180deg, #fdf0d0, #f8e4b8);
+  border-left: 4px solid #d98c00;
+  border-radius: 8px;
+  font-weight: 700;
+  padding: 8px 10px;
+  margin-bottom: 9px;
+}
+@media (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
+  .no-legal { font-size: 11px; padding: 6px 8px; }
+}
+
+/* 读牌结论：面板上的主角。深字压淡底（对比度 9:1 级），
+   别再用浅色字去强调——那是"黄色字体看不清楚"的同一个坑。 */
+.opt-read {
+  margin-top: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #edf5ff;
+  border-left: 4px solid #2f6fd0;
+  color: #11386a;
+  font-size: 11.5px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.opt-read.mate { background: #e9faf0; border-left-color: #1a8f52; color: #0b4425; }
+
+/* 选牌实时反馈：成型/不成型当场看出来（压在牌桌绿上，用亮色保证对比度） */
+.sel-ok { color: #b8ffd9 !important; font-weight: 700; }
+.sel-bad { color: #ffc9c9 !important; font-weight: 700; }
+
+/* 推演结论蓝条（队伍升级期望） */
+.opt-body .reasons li.mcline {
+  background: rgba(56, 132, 255, 0.12);
+  border-left: 3px solid #3a86ff;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 6px 0;
+  color: #2f6fd0;
+  font-weight: 600;
+  font-size: 12.5px;
+  line-height: 1.45;
+  list-style: none;
+}
+
+/* ---------- 方案卡太高，理由被底部「过牌/出牌」按钮栏切掉 ----------
+ * 用户实测：首选方案只显示到「拆牌 · 阻击保一三」，下面两条理由完全看不到。
+ * 右栏高度本来就紧，能省的是：方案卡外边距、表头内边距、牌面行高、标签行。
+ * 这里统一压一遍，给理由腾出至少 40px。
+ */
+.side .opt { margin-bottom: 5px; }
+.side .opt-head { padding: 4px 8px; row-gap: 2px; }
+.side .opt-body { padding: 3px 8px 5px; }
+.side .opt-cards { margin: 2px 0 3px; }
+.side .opt-cards .card { width: 24px; height: 31px; }
+.side .reasons li { margin-bottom: 2px; line-height: 1.42; }
+.side .opt-tags { margin-top: 1px; padding-top: 1px; }
+/* 右栏必须能滚，且底部按钮栏不许压住最后一张卡 */
+.side #panel-hint, .side .panel { padding-bottom: 4px; }
+
+/* ==================================================================
+   版面 v182 —— 大掼蛋式单栏，从零重写（不叠补丁）
+   ------------------------------------------------------------------
+   结构（都在这一个区块里定义，别处不再覆盖）：
+     牌桌 100dvh 铺满，四家共用同一块工作区
+       第 1 行  对家
+       第 2 行  上家 · 中央公共区 · 下家      ← 吃满剩余高度
+       第 3 行  我（出牌条 + 手牌）
+     浮层   顶部，点「推荐」才出现，最大 220px
+     按钮   牌桌中上部，轮到我时出现
+   ================================================================== */
+
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+#app { height: 100dvh; min-height: 0; display: flex; flex-direction: column; padding: 0; margin: 0; }
+.layout { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); padding: 0; margin: 0; gap: 0; }
+.table-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0; margin: 0; gap: 0; }
+
+#table {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.6fr) minmax(0, 0.85fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 6px 10px 8px;
+  margin: 0;
+  position: relative;
+  border: none;
+  border-radius: 0;
+  background: radial-gradient(115% 85% at 50% 38%,
+      #3c8f78 0%, #2b7a64 32%, #1e6350 62%, #14483a 100%);
+  box-shadow: none;
+}
+
+/* 四家位置 */
+#table .seat-top   { grid-row: 1; grid-column: 1 / -1; justify-self: center; align-self: start; }
+#table .seat-left  { grid-row: 2; grid-column: 1; align-self: center; justify-self: start; }
+#table .center     { grid-row: 2; grid-column: 2; align-self: stretch;
+                     display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
+#table .seat-right { grid-row: 2; grid-column: 3; align-self: center; justify-self: end; }
+#table .me         { grid-row: 3; grid-column: 1 / -1;
+                     display: flex; flex-direction: column; justify-content: flex-end;
+                     min-height: 0; gap: 2px; }
+
+/* 座位块 */
+#table .seat-info {
+  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+  background: rgba(0, 0, 0, .34); border-radius: 999px;
+  padding: 3px 11px 3px 6px; color: #eaf6ef; font-size: 12px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15);
+  max-width: 100%; overflow: hidden;
+}
+#table .seat-info .seat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#table .seat.turn-active .seat-info {
+  background: rgba(10, 160, 110, .6);
+  box-shadow: inset 0 0 0 1.5px rgba(180, 255, 220, .85), 0 0 14px rgba(10, 220, 150, .5);
+}
+#table .passed-mark {
+  font-size: 20px; font-weight: 900; letter-spacing: 2px; color: #fff6d8;
+  white-space: nowrap; text-shadow: 0 2px 0 #6b4a12, 0 0 8px rgba(255, 200, 80, .7);
+}
+
+/* 手牌：横排叠压，尺寸由 JS 注入的 --cw/--ch 决定（CSS 不硬写像素） */
+#hand {
+  flex: 0 0 auto;
+  display: flex; flex-direction: row; align-items: flex-end; justify-content: center;
+  gap: 9px; overflow-x: auto; overflow-y: hidden;
+  padding: 2px 4px 0; min-height: 0;
+}
+#hand .hg-stack { display: flex; flex-direction: row; align-items: flex-end; flex: 0 0 auto; }
+#hand .hg-stack .card { margin: 0; }
+#hand .hg-stack .card + .card { margin-left: -20px; }
+#hand .card { width: var(--cw, 52px); height: var(--ch, 71px); flex: 0 0 auto; }
+#hand .card.sel { filter: brightness(.52) saturate(.65); box-shadow: 0 0 0 2px rgba(255,255,255,.9); transform: none; }
+
+/* 三个按钮：牌桌中上部，轮到我时才出现 */
+.actionbar.side-actions {
+  position: fixed; left: 50%; top: 30%;
+  transform: translateX(-50%);
+  display: none; flex-direction: column; align-items: center; gap: 4px;
+  background: transparent; box-shadow: none; padding: 0; margin: 0;
+  width: auto; z-index: 960;
+}
+.actionbar.side-actions.is-my-turn { display: flex; }
+.actionbar.side-actions .turn-flag {
+  position: static; transform: none; text-align: center;
+  font-size: 12px; color: #eaf6ef; text-shadow: 0 1px 4px rgba(0,0,0,.7); min-height: 14px;
+}
+.actionbar.side-actions .btn-row { display: flex; gap: 16px; }
+.actionbar.side-actions .btn-row .btn {
+  flex: 0 0 auto; width: auto; min-width: 110px; max-width: 150px;
+  padding: 12px 26px; border-radius: 999px; border: none;
+  font-size: 16px; font-weight: 800;
+  box-shadow: 0 5px 14px rgba(0,0,0,.35), inset 0 -2px 0 rgba(0,0,0,.16);
+}
+#btn-open-hint, #btn-pass { background: linear-gradient(180deg,#8fc2ff,#5b93ec); color:#fff; }
+#btn-play { background: linear-gradient(180deg,#ffd257,#f2a51a); color:#5a3200; }
+
+/* 推荐浮层：顶部，点推荐才出现，最大 220px，绝不压手牌 */
+#side-panel {
+  position: fixed; left: 50%; top: 6px;
+  transform: translateX(-50%);
+  width: min(700px, 94vw);
+  max-height: 220px;
+  display: none; flex-direction: column;
+  background: rgba(8, 30, 24, .97);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .5);
+  overflow: hidden; z-index: 970;
+}
+#side-panel.open { display: flex; }
+#side-panel .tabs { flex: 0 0 auto; padding: 5px 10px 0; display: flex; gap: 5px; align-items: center; }
+#side-panel .tabs .tab, #side-panel .tabs .btn { font-size: 12px; padding: 4px 10px; }
+#side-panel .panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 12px 8px; color: #eef7f2; }
+#side-panel .panel .empty, #side-panel .opt-title, #side-panel .reasons li { color: #eef7f2; }
+#side-panel .opt { background: rgba(255,255,255,.06); border: none; border-radius: 10px;
+  padding: 6px 8px; margin: 0 0 5px; box-shadow: none; }
+#side-panel .opt-head { background: transparent; padding: 0 0 3px; }
+#side-panel .opt-title { font-size: 13px; }
+#side-panel .reasons li { font-size: 12px; line-height: 1.4; margin: 0; }
+
+/* 顶部工具栏默认隐藏（练习等级等只在新开一局时显示），让牌桌铺满 */
+.topbar { display: none; }
+body.show-setup .topbar { display: flex; }
+
+/* v184：清掉盖在手牌上的残留元素 + 手牌区给足高度 */
+#reason-bar { display: none !important; }
+.toast { display: none !important; }
+/* 手牌行给死高度，别被中间的 1fr 挤扁 */
+#table { grid-template-rows: auto minmax(0, 1fr) minmax(196px, auto); }
+#table .me { min-height: 196px; }
+#hand { min-height: 150px; align-items: flex-end; }
+
+/* ============ v185：干掉窄屏媒体查询里的旧 .actionbar 规则 ============
+ * 原 CSS 在窄屏下把 .actionbar 变成「全宽底部条 + backdrop-filter: blur(10px)」，
+ * 用户手机上就表现为：手牌被一片模糊白块盖住、按钮挤在暗条里看不清。
+ * 这里用更高的选择器权重把定位、背景、模糊全部重置。
+ */
+.actionbar.side-actions,
+body .actionbar.side-actions {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  top: 30% !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  width: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  z-index: 960 !important;
+}
+.actionbar.side-actions .btn { flex: 0 0 auto !important; }
+/* PWA 安装提示条会压住按钮，先隐藏 */
+.pwa-tip { display: none !important; }
+
+/* ============ v186：方案 A —— 牌露得多、点数看得清、放不下就横滑 ============
+ * 原来每张只露 38px，17px 字号塞不下「10♣」两个字符，相邻牌的字叠成乱码。
+ * 现在每张露 46px 以上；手牌不再居中挤压，改为左对齐 + 横向滚动。
+ */
+#hand {
+  justify-content: flex-start !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  -webkit-overflow-scrolling: touch;
+}
+#hand .hg-stack .card + .card { margin-left: -12px !important; }   /* 露 46px */
+#hand::-webkit-scrollbar { height: 4px; }
+#hand::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); border-radius: 2px; }
+
+/* v187：牌宽只有 38px 时，叠压后每张只露 26px，仍放不下点数 → 干脆不叠 */
+#hand .hg-stack .card + .card { margin-left: 0 !important; }
+#hand { gap: 6px !important; }
+
+/* v195：按参考图竖叠 —— 组内上下叠、露 30px；组间横排 */
+#hand .hg-stack {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-end !important;
+  align-items: center !important;
+  flex: 0 0 auto !important;
+}
+#hand .hg-stack .card + .card {
+  margin-left: 0 !important;
+  margin-top: calc(-1 * var(--ch, 65px) + 30px) !important;
+}
+#hand { align-items: flex-end !important; gap: 5px !important; }
+
+/* v196：牌宽固定 52px，组内竖叠露 30px，组间横排；放不下就横向滚动 */
+#hand {
+  gap: 6px !important;
+  align-items: flex-end !important;
+  overflow-x: auto !important;
+  justify-content: flex-start !important;
+  max-height: 200px !important;
+}
+#hand .hg-stack { flex-direction: column !important; justify-content: flex-end !important; }
+#hand .hg-stack .card + .card { margin-left: 0 !important; margin-top: -41px !important; }
+#hand .card { width: 52px !important; height: 71px !important; }
+
+/* v197：手牌区加高，装得下 6 张的竖叠（71 + 5×30 = 221） */
+#hand { max-height: 236px !important; min-height: 0 !important; }
+#table { grid-template-rows: auto minmax(0, 1fr) minmax(240px, auto) !important; }
+#table .me { min-height: 240px !important; }
+
+/* v198：手牌区加高后按钮压到手牌 → 按钮上移到 20% */
+.actionbar.side-actions, body .actionbar.side-actions {
+  top: 20% !important;
+}
+
+/* ================= v199 对齐大掼蛋的三条结构逻辑 =================
+ * 1) 码牌区 position:fixed 贴底、**固定高度**，不进布局流
+ *    → 不随出牌特效/手牌张数改变长宽，也不挤压中央区域
+ * 2) 竖叠只露「点数+花色」：牌高 71，露 24 → margin-top: -47px
+ * 3) 推荐/过牌/出牌搬到右下角，z-index 高于手牌 → 永不遮挡
+ * ================================================================= */
+#hand {
+  position: fixed !important;
+  left: 0 !important; right: 0 !important; bottom: 0 !important;
+  height: 196px !important;          /* 固定，不随内容变 */
+  min-height: 196px !important;
+  max-height: 196px !important;
+  padding: 0 10px 6px !important;
+  z-index: 900 !important;           /* 在桌布之上 */
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  background: transparent !important;
+}
+#hand .hg-stack { flex-direction: column !important; justify-content: flex-end !important; flex: 0 0 auto !important; }
+/* 只露「点数+花色」：71 - 47 = 24px */
+#hand .hg-stack .card + .card { margin-top: -47px !important; margin-left: 0 !important; }
+#hand .card { width: 52px !important; height: 71px !important; }
+
+/* 牌桌底行为固定的手牌区留位置，避免内容被盖 */
+#table { grid-template-rows: auto minmax(0,1fr) minmax(0,0px) !important; padding-bottom: 196px !important; }
+
+/* 三个按钮：右下角，在手牌上方，永不遮挡 */
+.actionbar.side-actions, body .actionbar.side-actions {
+  position: fixed !important;
+  left: auto !important; right: 18px !important;
+  top: auto !important; bottom: 206px !important;
+  transform: none !important;
+  display: flex !important;
+  gap: 10px !important;
+  z-index: 990 !important;
+  padding: 0 !important; background: transparent !important;
+  border: none !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+.actionbar.side-actions .btn {
+  flex: 0 0 auto !important;
+  padding: 9px 20px !important;
+  font-size: 15px !important;
+  border-radius: 999px !important;
+}
+
+/* v200：浮层压到 186px 以内，不碰右下角按钮（按钮顶边 194） */
+#side-panel, aside.side.open {
+  max-height: 178px !important;
+  overflow-y: auto !important;
+}
+
+/* v201：三处数值对齐
+ * 露出 20px（点数+花色刚好）→ 8 张一组竖叠 = 71 + 7×20 = 211，手牌区 216 装得下
+ * 浮层 150px；按钮 bottom 216 → 三者互不重叠
+ */
+#hand { height: 216px !important; min-height: 216px !important; max-height: 216px !important; }
+#hand .hg-stack .card + .card { margin-top: -51px !important; }
+#table { padding-bottom: 216px !important; }
+#side-panel, aside.side.open { max-height: 150px !important; }
+.actionbar.side-actions, body .actionbar.side-actions { bottom: 216px !important; }
+
+/* v202：v198 的 top:20% 把 v201 的 bottom 顶掉了 → 必须显式清零 top */
+.actionbar.side-actions, body .actionbar.side-actions {
+  top: auto !important;
+  left: auto !important;
+  right: 20px !important;
+  bottom: 224px !important;
+  transform: none !important;
+}
+
+/* v203：按钮缩到最右下角 + 手牌左右居中
+ * 手牌居中后右侧空出来，按钮就放在那块空白里，不会压到牌。
+ */
+#hand { justify-content: center !important; }
+.actionbar.side-actions, body .actionbar.side-actions {
+  top: auto !important; left: auto !important;
+  right: 12px !important; bottom: 10px !important;
+  transform: none !important;
+  gap: 6px !important;
+  z-index: 995 !important;
+}
+.actionbar.side-actions .btn {
+  padding: 5px 13px !important;
+  font-size: 12.5px !important;
+  line-height: 1.25 !important;
+  min-height: 0 !important;
+  border-radius: 999px !important;
+  box-shadow: 0 2px 6px rgba(0,0,0,.28) !important;
+}
+
+/* v204：按钮竖排（宽 110 而不是 362），彻底让开居中的手牌 */
+.actionbar.side-actions, body .actionbar.side-actions {
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 5px !important;
+  right: 10px !important;
+  bottom: 8px !important;
+  z-index: 995 !important;
+}
+.actionbar.side-actions .btn {
+  width: 90px !important;
+  padding: 5px 0 !important;
+  font-size: 12.5px !important;
+  text-align: center !important;
+}
+
+/* v205：难度/规则选择在每局开始时显示，选完自动消失
+ * v183 的 .topbar{display:none} 把它一起藏了，这里用 !important 抢回来。 */
+body.show-setup .topbar {
+  display: flex !important;
+  position: fixed !important;
+  top: 0 !important; left: 0 !important; right: 0 !important;
+  z-index: 1000 !important;
+  background: rgba(6,34,26,.95) !important;
+  padding: 6px 10px !important;
+  gap: 8px !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+}
+body.show-setup .topbar select,
+body.show-setup .topbar button {
+  font-size: 12px !important;
+  padding: 4px 8px !important;
+}
+
+/* v207：按钮竖排（用更高权重，压掉前面所有 flex 规则） */
+body .actionbar.side-actions,
+body .actionbar {
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-end !important;
+  width: auto !important;
+  height: auto !important;
+  left: auto !important; top: auto !important;
+  right: 10px !important; bottom: 8px !important;
+  gap: 5px !important;
+  z-index: 995 !important;
+}
+body .actionbar.side-actions > .btn,
+body .actionbar > .btn {
+  width: 92px !important;
+  flex: 0 0 auto !important;
+  padding: 5px 0 !important;
+  font-size: 12.5px !important;
+}
+
+/* v208：按钮真正的容器是 .btn-row（它是 flex row），要改它 */
+body .actionbar .btn-row,
+body .actionbar.side-actions .btn-row {
+  display: flex !important;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-end !important;
+  width: auto !important;
+  height: auto !important;
+  gap: 5px !important;
+}
+body .actionbar .btn-row .btn {
+  width: 92px !important;
+  flex: 0 0 auto !important;
+  padding: 5px 0 !important;
+  font-size: 12.5px !important;
+  line-height: 1.25 !important;
+  min-height: 0 !important;
+  text-align: center !important;
+}
+
+/* v209：码牌区再压缩 —— 高度 216→178，牌 52×71→46×62，露出 20→16 */
+#hand {
+  height: 178px !important;
+  min-height: 178px !important;
+  max-height: 178px !important;
+  padding: 0 8px 4px !important;
+}
+#hand .card {
+  width: 46px !important;
+  height: 62px !important;
+}
+#hand .hg-stack .card + .card { margin-top: -46px !important; }  /* 62-16=46，露 16px */
+#hand .crank { font-size: 14px !important; line-height: 1 !important; }
+#hand .crank .suit, #hand .crank + .suit { font-size: 12px !important; }
+#table { padding-bottom: 178px !important; }
+/* 按钮跟着往下压一点，仍然贴在右下角 */
+body .actionbar.side-actions { bottom: 6px !important; right: 8px !important; }
+body .actionbar .btn-row .btn { width: 86px !important; padding: 4px 0 !important; font-size: 12px !important; }
+
+/* ===== v211 =====
+ * 1) 局末弹窗 z-index 只有 40，被码牌区(900)/按钮(995)压住 → 点不到「继续下一局」
+ *    抬到 1200，压过所有固定层。
+ * 2) body/html 背景透明 → 底部漏出浏览器白底，这里铺满整个视口。
+ */
+#next-overlay {
+  z-index: 1200 !important;
+}
+html, body {
+  background: #0d3b2c !important;
+  min-height: 100% !important;
+  height: 100% !important;
+}
+body {
+  background: linear-gradient(180deg, #0b3d2e 0%, #08281f 100%) !important;
+  background-attachment: fixed !important;
+}
+#app {
+  min-height: 100dvh !important;
+  height: 100dvh !important;
+}
+/* 兜底：viewport meta 的 safe-area 区也铺绿 */
+body::after {
+  content: ''; position: fixed; left: 0; right: 0; bottom: 0;
+  height: 40px; background: #08281f; z-index: -1; pointer-events: none;
+}
+
+/* ===== v212 =====
+ * 局末弹窗嵌在 #table 内部的层叠上下文里，无论 z-index 多高都盖不过
+ * 挂在 body 下的固定层（#hand 900 / .actionbar 995）→ 按钮两个下角点不到。
+ * 解法：弹窗期间让这两个固定层让开（隐藏 + 不吃点击）。
+ */
+body.show-setup #hand,
+body.show-setup .actionbar.side-actions,
+body.show-setup #actionbar {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+/* 弹窗本身铺满并吃掉点击，避免穿透到牌桌 */
+#next-overlay.show, #next-overlay[style*="flex"] {
+  pointer-events: auto !important;
+}
+#next-overlay #btn-next-cta {
+  pointer-events: auto !important;
+  position: relative !important;
+  z-index: 3 !important;
+}
+
+/* ==================================================================
+   v213 四项细化（用户 2026-11-20 提出）
+   ① 其他三家已出的牌 = 手牌尺寸（46×62，点数/花色同字号）
+   ② 三个按钮间距 5px → 14px，防误碰
+   ③ 推荐浮层加宽：700px → min(1180px, 97vw)
+   ④ 「自己选牌 ✕」关闭按钮补进 HTML（原先不存在，关闭功能从未生效）
+   ================================================================== */
+
+/* ① 已出的牌与手牌同尺寸 —— 覆盖所有媒体查询里的缩小规则 */
+#table .played .card,
+#table .center-play .card,
+body .played .card,
+body .center-play .card {
+  width: 46px !important;
+  height: 62px !important;
+  border-radius: 5px !important;
+}
+#table .played .card .cface,
+#table .center-play .card .cface,
+body .played .card .cface,
+body .center-play .card .cface { top: 3px !important; left: 4px !important; }
+#table .played .card .cface .crank,
+#table .center-play .card .cface .crank,
+body .played .card .cface .crank,
+body .center-play .card .cface .crank { font-size: 14px !important; line-height: 1 !important; }
+#table .played .card .cface .csuit,
+#table .center-play .card .cface .csuit,
+body .played .card .cface .csuit,
+body .center-play .card .cface .csuit { font-size: 12px !important; margin-top: 1px !important; }
+
+/* 牌变大后叠压要放松，否则「10♠」会被前一张盖住 */
+#table .played .card, body .played .card { margin-left: -14px !important; }
+#table .played .card:first-child, body .played .card:first-child { margin-left: 0 !important; }
+#table .seat-left .played .card,
+#table .seat-right .played .card,
+body .seat-left .played .card,
+body .seat-right .played .card { margin-left: 0 !important; margin-top: -18px !important; }
+#table .seat-left .played .card:first-child,
+#table .seat-right .played .card:first-child,
+body .seat-left .played .card:first-child,
+body .seat-right .played .card:first-child { margin-top: 0 !important; }
+
+/* ② 三个按钮拉开距离 */
+body .actionbar .btn-row,
+body .actionbar.side-actions .btn-row { gap: 14px !important; }
+
+/* ③ 推荐浮层加宽，显示更多内容 */
+#side-panel {
+  width: min(1180px, 97vw) !important;
+}
+#side-panel .panel { padding: 8px 16px 10px !important; }
+#side-panel .opt { padding: 8px 12px !important; margin: 0 0 8px !important; }
+#side-panel .opt-title { font-size: 14px !important; }
+#side-panel .reasons li { font-size: 13px !important; line-height: 1.5 !important; }
+
+/* ④ 关闭按钮：靠右，容易点 */
+#side-panel .tabs #btn-sheet-close {
+  margin-left: auto !important;
+  font-size: 12px !important;
+  padding: 4px 10px !important;
+  background: rgba(255,255,255,.14) !important;
+  color: #fff !important;
+  border-radius: 999px !important;
+}
+#side-panel .tabs #btn-sheet-close:hover { background: rgba(255,255,255,.26) !important; }
+
+/* v214：牌放大到 46×62 后，.played 容器被写死的 29px 装不下 → 溢出
+ * （1002 行媒体查询里 height:29px）。改成随内容自适应。 */
+body .played {
+  height: auto !important;
+  min-height: 62px !important;
+  align-items: center !important;
+}
+body .played:empty { height: 0 !important; min-height: 0 !important; }
+/* 三家座位给足高度装下 62px 的牌 */
+body .seat-left, body .seat-right { justify-content: center !important; }
+body .seat-top { align-items: center !important; }
+
+/* ==================================================================
+   v215 浮层高度自适应（用户截图：理由被底边切掉一半）
+   手牌区固定 178px，浮层 top:6 → 可用高度 = 100dvh - 178 - 16
+   440 视口 → 246px（原 150px 只能装 2 条理由）
+   ================================================================== */
+#side-panel, aside.side.open {
+  max-height: calc(100dvh - 178px - 16px) !important;
+  overflow: hidden !important;
+}
+#side-panel .panel {
+  overflow-y: auto !important;
+  padding-bottom: 12px !important;   /* 最后一行不贴边 */
+}
+/* 理由行不裁切：允许换行，去掉行高裁切 */
+#side-panel .reasons { margin: 0 !important; padding: 0 !important; list-style: none !important; }
+#side-panel .reasons li {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  margin-bottom: 3px !important;
+}
+/* 方案条目之间留白，最后一条不留多余间距 */
+#side-panel .opt:last-child { margin-bottom: 0 !important; }
+
+/* ==================================================================
+   v216 方案并排（用户截图：浮层一次只显示半个方案）
+   浮层已经 733px 宽，但每个方案独占一整行 → 竖向 755px 内容塞进 202px。
+   改成自适应多列，3 个方案并排，横向用足。
+   ================================================================== */
+#side-panel #panel-hint {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
+  gap: 8px !important;
+  align-content: start !important;
+  align-items: start !important;
+}
+#side-panel #panel-hint .opt {
+  margin: 0 !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
+}
+#side-panel #panel-hint .opt-title { font-size: 13.5px !important; line-height: 1.3 !important; }
+#side-panel #panel-hint .reasons li { font-size: 12.5px !important; line-height: 1.45 !important; }
+/* 方案里的操作用小字，别再换行 */
+#side-panel #panel-hint .opt .btn,
+#side-panel #panel-hint .opt button { font-size: 11.5px !important; padding: 2px 8px !important; }
+
+/* ==================================================================
+   v217 用户 2026-11-20 六项反馈（UI 部分）
+   ================================================================== */
+
+/* ① 【严重 bug】选中的牌被隐藏
+ * 916/962 行有 `.sel:nth-of-type(2){display:none}`，本意是收起工具栏的
+ * <label class="sel">（提示模式），但牌的选中态类名也是 sel →
+ * 同一组里第 2 张选中的牌被 display:none 掉，表现为「四个圈只显示三个」。
+ * 这里把牌强制恢复显示（!important 压过媒体查询）。 */
+#hand .card,
+#hand .card.sel,
+.hg-stack .card.sel {
+  display: block !important;
+}
+
+/* ② 上家/下家出的牌错开（一个上一个下）
+ * 媒体查询把左右座位设成 flex-direction:row，但 v213 又给了
+ * margin-top:-18px → 同一行里的牌被逐个上移，看起来歪歪扭扭。
+ * 统一成「横向一排、左右叠压」。 */
+body .seat-left .played,
+body .seat-right .played {
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+body .seat-left .played .card,
+body .seat-right .played .card {
+  margin-top: 0 !important;
+  margin-left: -14px !important;
+}
+body .seat-left .played .card:first-child,
+body .seat-right .played .card:first-child {
+  margin-left: 0 !important;
+}
+
+/* ③ 浮层：三个方案并排 + 字号收紧，争取一屏看全不用滑 */
+#side-panel #panel-hint {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+#side-panel #panel-hint .opt { padding: 5px 8px !important; }
+#side-panel #panel-hint .opt-head { padding-bottom: 2px !important; }
+#side-panel #panel-hint .opt-rank { width: 17px !important; height: 17px !important; font-size: 11px !important; line-height: 17px !important; }
+#side-panel #panel-hint .opt-title { font-size: 12.5px !important; line-height: 1.25 !important; }
+#side-panel #panel-hint .opt-score { font-size: 10.5px !important; }
+#side-panel #panel-hint .reasons li {
+  font-size: 11.5px !important;
+  line-height: 1.35 !important;
+  margin-bottom: 2px !important;
+}
+#side-panel #panel-hint .reasons .tag { font-size: 10px !important; padding: 0 3px !important; }
+
+/* ④ 三个按钮做大一点，好按 */
+body .actionbar .btn-row .btn {
+  width: 104px !important;
+  padding: 9px 0 !important;
+  font-size: 14px !important;
+  border-radius: 999px !important;
+}
+body .actionbar .btn-row { gap: 16px !important; }
+
+/* v218：浮层继续往下铺（用户：宁可盖一点也要少滑动）
+   手牌上方只有 ~229px，但三个方案的完整内容要 ~320px → 允许盖住牌桌下部。
+   有「自己选牌 ✕」随时可收起，所以盖牌是可接受的取舍。 */
+#side-panel, aside.side.open {
+  max-height: calc(100dvh - 24px) !important;
+}
+#side-panel .panel { padding-bottom: 10px !important; }
+
+/* v219：v213 用的是 `#table .seat-left .played .card`（带 ID，优先级更高），
+   我在 v217 用 `body .seat-...` 压不住它 → margin-top:-18px 仍在生效，
+   表现为左右两家的牌「一个上一个下」。这里用同样的 ID 前缀、放在更后面。 */
+#table .seat-left .played .card,
+#table .seat-right .played .card,
+body #table .seat-left .played .card,
+body #table .seat-right .played .card {
+  margin-top: 0 !important;
+  margin-left: -14px !important;
+}
+#table .seat-left .played .card:first-child,
+#table .seat-right .played .card:first-child,
+body #table .seat-left .played .card:first-child,
+body #table .seat-right .played .card:first-child {
+  margin-left: 0 !important;
+  margin-top: 0 !important;
+}
+
+/* v222：自己出完后的名次徽章（挂在 .selected-info 里，不在 .seat-info 内，
+   拿不到 .seat-info .badge 的内边距 → 只有 41×12，太小看不清） */
+.selected-info #my-rank {
+  display: inline-block !important;
+  margin-left: 8px !important;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1.5 !important;
+  background: linear-gradient(180deg, #34d399, #10b981) !important;
+  color: #04231a !important;
+  box-shadow: 0 2px 8px rgba(16,185,129,.45) !important;
+  vertical-align: middle !important;
+}
+
+/* ==================================================================
+   v223 「不要」压住座位信息（用户三张截图）
+   1012 行把它设成 absolute top:-1px right:2px —— 本意是避免出现时撑高行导致抖动，
+   但落点正好盖在「上家③ 对手 22 张」的文字上。
+   改为贴信息条正下方：仍然绝对定位（不撑行、不抖动），但不遮任何文字。
+   ================================================================== */
+body .passed-mark,
+#table .passed-mark {
+  position: absolute !important;
+  top: 22px !important;          /* 信息条高度 = 22px，正好落在它下面 */
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+  z-index: 7 !important;
+  pointer-events: none !important;
+}
+/* 顶部座位（对家）的牌在信息条下方居中，标记跟着往下让一点 */
+body .seat-top .passed-mark,
+#table .seat-top .passed-mark { top: 26px !important; }
+
+/* ==================================================================
+   v224 用户 2026-11-20 第二轮反馈（六项）
+   ================================================================== */
+
+/* ① 三家座位固定在格子上部，出牌后不上下漂移 */
+body .seat-left, body .seat-right,
+#table .seat-left, #table .seat-right {
+  justify-content: flex-start !important;
+  align-self: start !important;
+}
+body .seat-top, #table .seat-top { align-self: start !important; }
+
+/* ② 推荐浮层：三个方案顶对齐、等高，不再错开 */
+#side-panel #panel-hint {
+  align-items: stretch !important;
+  grid-auto-rows: 1fr !important;
+}
+#side-panel #panel-hint .opt {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+}
+#side-panel #panel-hint .opt-body { flex: 1 1 auto !important; }
+#side-panel #panel-hint .opt-body .reasons { margin: 0 !important; }
+
+/* ③ 「打几」：左上角醒目红色标记（原来无样式，被排进网格流里，位置随内容飘） */
+#table-level-mark {
+  position: absolute !important;
+  left: 10px !important;
+  top: 10px !important;
+  z-index: 30 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  padding: 3px 12px !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, #ef4444, #b91c1c) !important;
+  color: #fff !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: .5px !important;
+  line-height: 1.25 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 3px 12px rgba(185, 28, 28, .55), inset 0 1px 0 rgba(255,255,255,.35) !important;
+  pointer-events: none !important;
+}
+#table-level-mark b {
+  font-size: 19px !important;
+  color: #fff8b0 !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,.4) !important;
+}
+#table-level-mark .sep, #table-level-mark span:last-child {
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  opacity: .92 !important;
+}
+
+/* ④ 「不要」标记绝不遮字：落在信息条正下方，加白边提升质感 */
+body .passed-mark, #table .passed-mark {
+  top: 26px !important;
+  border: 1.5px solid rgba(255,255,255,.75) !important;
+  box-shadow: 0 3px 10px rgba(0,0,0,.35), 0 0 14px rgba(255,196,64,.6) !important;
+}
+
+/* ⑤ 右手边（下家①）信息条收小，靠颜色强调 */
+body .seat-right .seat-info, #table .seat-right .seat-info {
+  transform: scale(.88) !important;
+  transform-origin: center !important;
+  background: rgba(10, 40, 30, .78) !important;
+  border-color: rgba(255, 120, 120, .55) !important;
+}
+body .seat-right .seat-info .nm, #table .seat-right .seat-info .nm { color: #ffd9d9 !important; }
+body .seat-right .seat-info .cnt, #table .seat-right .seat-info .cnt {
+  color: #fff !important; font-weight: 800 !important;
+}
+
+/* ⑥ 同一墩里，前面出过的牌在别人接牌后退到后面并虚化 */
+.played.was-over {
+  opacity: .42;
+  filter: grayscale(.72) blur(.4px);
+  z-index: 1;
+}
+.played.was-over .card { box-shadow: none !important; }
+
+/* v225：打几标记上移到 4px，避开上家信息条（其 top=38） */
+#table-level-mark { top: 4px !important; left: 8px !important; padding: 2px 10px !important; }
+#table-level-mark b { font-size: 18px !important; }
+
+/* v226：v217 的 repeat(3,...) 被 v216 的 auto-fit 抢了（或容器宽度不足），
+   实测排成 2 列 + 1 列，用户看到「错开」。这里强制 3 等分单行。 */
+#side-panel #panel-hint {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-flow: row !important;
+  grid-auto-rows: auto !important;
+}
+#side-panel #panel-hint .opt {
+  min-width: 0 !important;
+  width: auto !important;
+}
+
+/* v227【错开的真正原因】#panel-hint 里有 5 个子元素：
+ *   .empty（空占位） + .opt.rank1/2/3（三个方案） + .readout（读数）
+ * 3 列网格 → 排成 [空,方案1,方案2] / [方案3,读数] → 用户看到「错开」。
+ * 空占位从网格里剔除，读数单独占整行。 */
+#side-panel #panel-hint > .empty { display: none !important; }
+#side-panel #panel-hint > .readout,
+#side-panel #panel-hint > .note,
+#side-panel #panel-hint > .summary {
+  grid-column: 1 / -1 !important;
+}
+
+/* ==================================================================
+   v228 【严重】方案内文字行重叠（用户截图）
+   上一版我写了 grid-auto-rows:1fr + .opt{height:100%} 强行等高，
+   内容多的方案被压缩 → 理由行叠在一起、底部「队友…」被裁。
+   改为：同一行自然等高（由最高的方案撑开），内容完整不裁。
+   ================================================================== */
+#side-panel #panel-hint {
+  grid-auto-rows: auto !important;
+  align-items: stretch !important;
+}
+#side-panel #panel-hint .opt {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+#side-panel #panel-hint .opt-body {
+  overflow: visible !important;
+  max-height: none !important;
+}
+/* 理由行：保证每行独立占位，不再叠行 */
+#side-panel #panel-hint .reasons li {
+  display: block !important;
+  position: static !important;
+  float: none !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  white-space: normal !important;
+}
+#side-panel #panel-hint .reasons { display: block !important; }
+
+/* 浮层给右侧三个固定按钮让出空间，避免按钮压住方案文字 */
+#side-panel, aside.side.open {
+  width: min(1180px, calc(100vw - 150px)) !important;
+  margin-left: -75px !important;   /* 原本 left:50% + translateX(-50%)，让位后右移补偿 */
+}
+
+/* v229：局面推算已挪到「记牌」页，方案页只剩三个方案 → 浮层不再被撑高，
+   「推荐/过牌/出牌」不再被挡。同时给记牌页里的这块加正常间距。 */
+#panel-hint > .readout { display: none !important; }   /* 万一还有残留 */
+#panel-mem .readout { grid-column: auto !important; margin: 4px 0 8px !important; }
+#panel-mem { overflow-y: auto !important; }
+
+/* ==================================================================
+   v230 浮层打开时，右下角三个主按钮自动让开（用户 2026-11-20）
+   用 :has() 覆盖所有打开路径（点推荐 / 自动弹出 / 重开），不需要改 JS。
+   浮层收起 或 选中推荐方案后，按钮自动回来。
+   ================================================================== */
+body #actionbar, body .actionbar.side-actions {
+  transition: opacity .18s ease, transform .18s ease, visibility .18s;
+}
+body:has(#side-panel.open) #actionbar,
+body:has(#side-panel.open) .actionbar.side-actions,
+body:has(aside.side.open) #actionbar,
+body:has(aside.side.open) .actionbar.side-actions {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translateX(14px) !important;   /* 向右滑出一点，动感更自然 */
+}
+
+/* v231 :has() 在部分内核不支持会整条丢弃 → 改用 body.panel-open 类（JS 维护） */
+body.panel-open #actionbar,
+body.panel-open .actionbar.side-actions {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translateX(14px) !important;
+}
+
+/* ==================================================================
+   v234 上家/下家位置随对家出牌跳动（用户截图）
+   牌桌是 grid 三行：第1行=对家②，第2行=上家③/中央/下家①，第3行=我。
+   第1行原来是 auto —— 对家一出牌就撑高，把第2行整体顶下去，
+   于是左右两家跟着跳。这里把第1行高度钉死。
+   ================================================================== */
+#table {
+  grid-template-rows: 96px minmax(0, 1fr) auto !important;
+}
+#table .seat-top {
+  grid-row: 1 !important;
+  align-self: start !important;
+  height: 96px !important;
+  overflow: hidden !important;
+}
+#table .seat-left, #table .seat-right {
+  align-self: start !important;
+  justify-content: flex-start !important;
+}
+
+/* v235 用户：手牌四周的虚线不要跳，直接隐藏。
+ * ① .me.is-turn::before —— 轮到我时手牌四周的呼吸虚线框，随出牌反复出现/消失，
+ *    视觉上就是"跳上跳下"的来源，去掉。
+ * ② .table::after —— 整张牌桌的大虚线内框，一并去掉，画面更干净。 */
+.me.is-turn::before,
+body .me.is-turn::before { display: none !important; content: none !important; }
+.table::after,
+body #table::after { display: none !important; content: none !important; }
+
+/* ==================================================================
+   v237 用户截图：①「不要」盖住了座位上的旧牌残影  ②下家的大王被「推荐」按钮压住
+   ================================================================== */
+
+/* ① 「不要」不再往下压在牌上，改为贴在信息条外侧同一行 */
+body .passed-mark, #table .passed-mark {
+  top: 50% !important;
+  left: 100% !important;
+  right: auto !important;
+  margin-left: 8px !important;
+  transform: translateY(-50%) !important;
+}
+/* 右边座位（下家①）右侧没有空间 → 放到信息条左边 */
+body .seat-right .passed-mark, #table .seat-right .passed-mark {
+  left: auto !important;
+  right: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 8px !important;
+}
+/* 顶部座位（对家②）居中，放在信息条右侧 */
+body .seat-top .passed-mark, #table .seat-top .passed-mark {
+  top: 50% !important;
+  left: 100% !important;
+  margin-left: 8px !important;
+}
+
+/* ② 下家的出牌区往左让，避开右下角三个按钮 */
+body .seat-right .played, #table .seat-right .played {
+  margin-right: 250px !important;
+}
+/* 按钮区再往下贴一点，减少和牌的接触 */
+body .actionbar.side-actions, body .actionbar {
+  bottom: 6px !important;
+}
+
+/* v238 ① 右下三个按钮再下移、收紧间距，避开下家出牌的下半部分
+        ② 左上角理牌按钮（上家信息条下方） */
+body .actionbar.side-actions, body .actionbar { bottom: 2px !important; }
+body .actionbar .btn-row { gap: 10px !important; }
+body .actionbar .btn-row .btn { padding: 7px 0 !important; }
+
+#table .left-sort {
+  position: absolute !important;
+  left: 10px !important;
+  top: 84px !important;
+  z-index: 40 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  align-items: flex-start !important;
+}
+#table .left-sort .btn {
+  font-size: 11.5px !important;
+  padding: 5px 10px !important;
+  border-radius: 999px !important;
+  background: rgba(8, 40, 30, .9) !important;
+  color: #d9fff0 !important;
+  border: 1px solid rgba(120, 230, 190, .5) !important;
+  white-space: nowrap !important;
+}
+#table .left-sort .btn.on {
+  background: linear-gradient(180deg, #34d399, #10b981) !important;
+  color: #04231a !important;
+  font-weight: 800 !important;
+}
+/* v239：左上理牌按钮压住上家的牌 → 下移到整个座位下方 */
+#table .left-sort { top: 158px !important; }
+
+/* v240 左上理牌按钮压住上家打出的牌（用户截图：Q♥ 被盖住）
+ * 上家信息条在 CSS y≈135-155，出的牌在 y≈170-245 —— 左侧这片全是上家的地盘。
+ * 改放左下角横排：我的手牌是居中的（x 从 322 起），左下 x 8-230 / y 250-285 是空白。 */
+#table .left-sort {
+  top: auto !important;
+  bottom: 148px !important;
+  left: 8px !important;
+  flex-direction: row !important;
+  gap: 6px !important;
+}
+#table .left-sort .btn { font-size: 11px !important; padding: 4px 9px !important; }
+
+/* ==================================================================
+   v241 左侧三个按钮：与右下三个主按钮同款同色，位置镜像到左下
+   （覆盖 v238/v240 里给 .left-sort .btn 收小的字号，让它跟右边完全一致）
+   ================================================================== */
+#table .left-sort {
+  position: absolute !important;
+  left: 20px !important;
+  right: auto !important;
+  bottom: 2px !important;
+  top: auto !important;
+  z-index: 40 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+}
+#table .left-sort .btn {
+  width: 110px !important;
+  padding: 7px 0 !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  border-radius: 999px !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  opacity: 1 !important;
+}
+#table .left-sort .btn.on {
+  box-shadow: 0 0 0 2.5px rgba(255,255,255,.9), 0 4px 14px rgba(0,0,0,.35) !important;
+  filter: brightness(1.08) !important;
+}
+
+/* v242：左侧三个按钮的颜色跟右侧完全对齐
+ * 右侧是暗号（ID）上色的：#btn-open-hint/#btn-pass 蓝、#btn-play 金。
+ * 左侧按钮没有这些 ID，所以显式抄同一组渐变，并用 ID 保证优先级。
+ * 同时去掉 .on 的绿色高亮 —— 用户要「颜色跟右边相同」，绿色会破坏一致性。 */
+#btn-sort-power, #btn-sort-size2 {
+  background: linear-gradient(180deg, #8fc2ff, #5b93ec) !important;
+  color: #fff !important;
+  border: none !important;
+}
+#btn-sort-reset2 {
+  background: linear-gradient(180deg, #ffd257, #f2a51a) !important;
+  color: #5a3200 !important;
+  border: none !important;
+}
+#table .left-sort .btn.on {
+  background: inherit !important;
+  filter: none !important;
+  box-shadow: 0 0 0 2.5px rgba(255,255,255,.92), 0 4px 14px rgba(0,0,0,.32) !important;
+}
+
+/* v243：v242 的单 ID 规则仍被更高优先级压住 → 用「ID+ID+类」把权重拉到顶 */
+#table .left-sort .btn#btn-sort-power,
+#table .left-sort .btn#btn-sort-size2 {
+  background: linear-gradient(180deg, #8fc2ff, #5b93ec) !important;
+  background-image: linear-gradient(180deg, #8fc2ff, #5b93ec) !important;
+  color: #fff !important;
+  border: none !important;
+  box-shadow: 0 3px 10px rgba(60,120,220,.45) !important;
+}
+#table .left-sort .btn#btn-sort-reset2 {
+  background: linear-gradient(180deg, #ffd257, #f2a51a) !important;
+  background-image: linear-gradient(180deg, #ffd257, #f2a51a) !important;
+  color: #5a3200 !important;
+  border: none !important;
+  box-shadow: 0 3px 10px rgba(210,150,20,.45) !important;
+}
+
+/* ==================================================================
+   v245 用户：浮层再往下、往右，布满窗口，里面空间更宽敞
+   之前留了 calc(100vw - 150px) 给右下三个按钮让位；
+   现在浮层打开时按钮本来就退场了，这块留白没必要，直接铺满。
+   ================================================================== */
+#side-panel, body #side-panel {
+  width: calc(100vw - 14px) !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  left: 7px !important;
+  right: 7px !important;
+  bottom: 6px !important;
+  max-height: calc(100dvh - 12px) !important;
+  box-sizing: border-box !important;
+}
+/* 三个方案随之加宽，理由能显示更多 */
+body #side-panel #panel-hint {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+body #side-panel #panel-hint .opt {
+  min-width: 0 !important;
+}
+
+/* v246：v245 里浮层实际位置是 left=-439（跑到屏幕外面去了）
+ * 原因：它原本靠 left:50% + transform:translateX(-50%) 居中，
+ * 我只改了 left 却没清掉 transform，于是又被左移了半个面板宽。
+ * 同时把层级提到 1000，盖住右下三个按钮（按钮层级是 960）。 */
+#side-panel, body #side-panel {
+  left: 7px !important;
+  right: 7px !important;
+  transform: none !important;
+  width: calc(100vw - 14px) !important;
+  z-index: 1000 !important;
+}
+body #side-panel.open {
+  transform: none !important;
+}
+/* v247：真正把浮层推到左边外面的是 margin-left:-75px（旧的居中写法残留） */
+#side-panel, body #side-panel {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+/* ==================================================================
+   v248 用户截图：浮层铺满后方案内容被裁（第三行理由 + 队友卡片看不全）
+        左下角「一键还原」从面板底下露出来
+   ================================================================== */
+
+/* ① 方案卡片解除高度限制，内容按实际高度撑开 */
+body #side-panel #panel-hint {
+  align-items: stretch !important;
+  overflow-y: auto !important;
+  max-height: calc(100dvh - 96px) !important;
+}
+body #side-panel #panel-hint .opt {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+body #side-panel #panel-hint .opt .opt-body {
+  overflow: visible !important;
+  max-height: none !important;
+  flex: 1 1 auto !important;
+}
+/* 理由条目不许被压扁或裁切 */
+body #side-panel #panel-hint .reasons,
+body #side-panel #panel-hint .reasons li {
+  overflow: visible !important;
+  max-height: none !important;
+  white-space: normal !important;
+  display: block !important;
+  position: static !important;
+}
+/* 底部那张「队友…」提示卡完整显示 */
+body #side-panel #panel-hint .opt .note,
+body #side-panel #panel-hint .opt .readout {
+  overflow: visible !important;
+  max-height: none !important;
+  flex: 0 0 auto !important;
+}
+
+/* ② 浮层打开时，左下角三个理牌按钮一起退场，别从面板边上露出来 */
+body.panel-open #left-sort,
+body.panel-open #table .left-sort {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* ==================================================================
+   v249 用户截图：下家①打出的 6♦ 飘到牌桌中间了
+   根因：v237 我给 .seat-right .played 加了 margin-right:250px（当时为了让开按钮），
+        结果把下家的牌从座位下方推到了桌子中间。
+   现在第 1 行钉成 96px 后座位整体已经上移，牌不会再压到按钮，
+   所以把这个 margin 撤掉，让牌回到下家座位正下方。
+   同时把下家座位右对齐到与右下三个按钮同一条右边线（"正上方"）。
+   ================================================================== */
+body #table .seat-right .played,
+#table .seat-right .played {
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+  align-self: flex-end !important;
+  justify-content: flex-start !important;
+  max-width: none !important;
+}
+body #table .seat-right,
+#table .seat-right {
+  align-items: flex-end !important;
+  justify-self: end !important;
+  padding-right: 18px !important;
+  padding-bottom: 0 !important;
+}
+body #table .seat-right .seat-info,
+#table .seat-right .seat-info {
+  margin-right: 0 !important;
+  align-self: flex-end !important;
+}
+
+/* v252 左侧按钮挪离手机左边缘（iOS/安卓边缘是返回手势区，会吞掉点击）
+   并给选中态一个明显但不改变颜色的白环 */
+#table .left-sort { left: 34px !important; }
+#table .left-sort .btn.on {
+  box-shadow: 0 0 0 3px rgba(255,255,255,.95), 0 4px 14px rgba(0,0,0,.35) !important;
+}
+
+/* v254 左侧三个按钮整体上移：
+   ① 原本「一键还原」贴在视口最底边（y≈422/440），手机上那里是 Home 指示条
+      上滑手势区，点击会被系统吞掉 —— 和左边缘的返回手势是同一类问题。
+   ② 顺手让三颗按钮不越过安全区。 */
+#table .left-sort { bottom: 30px !important; }
+
+/* v255 左侧已有「按牌力/按大小/一键还原」，底部原来那排同名按钮重复且与左侧重叠
+   → 收起底部那四个（只隐藏，DOM 保留，setSortMode 里的高亮逻辑照常工作） */
+body #btn-sort-type,
+body #btn-sort-rank,
+body #btn-sort-size,
+body #btn-sort-reset {
+  display: none !important;
+}
+
+/* ==================================================================
+   v256 用户截图：左侧三颗按钮压在上家打出的「大王」上
+   根因：竖排 3 颗总高 115px，按 bottom 定位时视口越矮整体越往上顶，
+        在高度有限的手机上直接骑进上家的出牌区（上家牌区 CSS y≈175-245）。
+   改横排：高只有 32px，底边定位后再也不会往上窜。
+   宽度 88px×3 + 间距 6×2 = 276，左起 34 → 到 310，正好避开手牌（手牌从 ~320 起）。
+   ================================================================== */
+#table .left-sort {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+  left: 34px !important;
+  bottom: 26px !important;
+  top: auto !important;
+}
+#table .left-sort .btn {
+  width: 88px !important;
+  font-size: 12px !important;
+  padding: 6px 0 !important;
+  white-space: nowrap !important;
+}
+
+/* ==================================================================
+   v257 左侧三颗按钮被手牌盖住 → 点不到（elementFromPoint 实测 reachable:false）
+   这就是「点了没反应」的真正原因：不是事件没绑定，是手牌那层压在上面。
+   层级提到 950（低于右下主按钮 960、浮层 1000，不影响别的）。
+   ================================================================== */
+#table .left-sort, body #table .left-sort {
+  z-index: 950 !important;
+  position: absolute !important;
+}
+
+/* ==================================================================
+   v258 用户要求：左侧三颗与右侧三颗完全对称（位置、间距、大小一致）
+   右侧实测：宽 110 / 高 32 / 字号 14 / padding 7px 0 / 竖排 gap 10 / bottom 2 / right 20
+   左侧做镜向：同尺寸同间距，left 20 / bottom 2 / 竖排
+   （v256 曾为躲上家出牌区改成横排，导致不对称；现在层级已提到 950，
+     且按 bottom 定位后三颗总高仅 116px，正常屏幕高度下不会顶进上家牌区）
+   ================================================================== */
+#table .left-sort {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  left: 20px !important;
+  right: auto !important;
+  bottom: 2px !important;
+  top: auto !important;
+}
+#table .left-sort .btn {
+  width: 110px !important;
+  height: 32px !important;
+  font-size: 14px !important;
+  padding: 7px 0 !important;
+  line-height: 1.28 !important;
+  box-sizing: border-box !important;
+}
+
+/* v259 左右精确镜像：对齐到与右侧完全相同的边距和间距
+   右侧实测：右边距 8px、相邻按钮 y 间隔 45px（即 gap 13px）
+   左侧原来 left 20 / gap 10 → 改为 left 8 / gap 13，三颗 y 就能和右侧一一对齐 */
+#table .left-sort {
+  left: 8px !important;
+  gap: 13px !important;
+  bottom: 2px !important;
+}
+#table .left-sort .btn {
+  height: 32px !important;
+  padding: 7px 0 !important;
+}
+
+/* ==================================================================
+   v260 用户截图：左右两组按钮压住了左右两端的手牌
+   （v257 把按钮层级提到 950 之后，从「被手牌盖住点不到」变成「盖住手牌」）
+   解法：手牌区左右各留出按钮宽度（8 边距 + 110 宽 + 6 缓冲 = 124），
+        手牌在中间区域居中，两不相扰。牌宽固定 46px，超宽时横向滚动。
+   ================================================================== */
+#hand {
+  padding-left: 128px !important;
+  padding-right: 128px !important;
+  box-sizing: border-box !important;
+}
+/* 手牌组在留白后的区域里居中 */
+#hand .hg-stack:first-child { margin-left: 0 !important; }
+
+/* ==================================================================
+   v261 用户要求：「一键还原」不要平铺，改成一压一，只露数字和花色，
+        27 张全部放进左右两组按钮之间的空档。
+   平铺模式（不分组时）牌是 #hand 的直接子元素，用相邻卡片负边距压叠。
+   可用宽度：979 - 128*2 = 723px；27 张 × (46-20) + 20 ≈ 722px，正好装下。
+   ================================================================== */
+#hand > .card + .card {
+  margin-left: -20px !important;
+}
+/* 压叠后高亮当前张，避免选中时被后一张盖住 */
+#hand > .card.sel {
+  z-index: 5 !important;
+  box-shadow: 0 0 0 3px #ffd257, 0 6px 16px rgba(0,0,0,.45) !important;
+}
+/* 压叠时只露左侧数字+花色，牌面内容靠左上 */
+#hand > .card .cface {
+  left: 4px !important;
+  top: 3px !important;
+}
+
+/* v263 回滚 #hand 的左右内边距（v260 加的那条把牌推到容器外，手牌整体看不见了）。
+   恢复全宽铺排，先保证手牌正常显示。 */
+#hand {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* v267 用户：「一键还原」与「按大小理牌」结果完全相同 → 去掉一键还原，
+   剩下的两颗沉到底部（右侧「出牌」也贴底，两边底边对齐） */
+#table .left-sort {
+  justify-content: flex-end !important;
+  bottom: 2px !important;
+}
+
+/* ==================================================================
+   v269 手牌不显示的真因：底部「已选 N 张」工具条(#handbar)压在牌上面
+   （elementFromPoint 打在牌中心，返回的是 handbar）
+   → 手牌层级提到 950，工具条压到 10，牌永远在上
+   ================================================================== */
+body #handbar, #handbar { z-index: 10 !important; }
+body #hand, #hand { z-index: 950 !important; }
+body #hand .hand-row, #hand .hg-stack { position: relative !important; z-index: 951 !important; }
+/* 工具条下移到手牌区底部，别再骑在牌中间 */
+body #handbar {
+  top: auto !important;
+  bottom: 2px !important;
+  height: 22px !important;
+}
+
+/* ==================================================================
+   v271 用户要求：我出的牌要和上家、下家出的牌在同一条水平线上。
+   实测：上家出牌 card top = 129，中央(我出的牌)容器 top = 116 → 差 13px。
+   这里把中央出牌区下移 13px 对齐；同时确保它不再落到对家那块(top=34)。
+   ================================================================== */
+body #table .center-play,
+body #table .center-play .card {
+  transform: none !important;
+}
+body #table .center-play {
+  margin-top: 13px !important;
+  align-self: center !important;
+}
+/* 我自己的出牌区如果也在用，一并对齐 */
+body #table .me .played {
+  margin-top: 13px !important;
+}
+
+/* ==================================================================
+   v273 手牌被牌桌盖住（elementFromPoint 返回 table，被遮挡 27/27）
+   原因：#hand 是 position:fixed，但它的父级是 seat-box-0，
+        祖先形成了低层级的堆叠上下文，导致整块手牌画在 #table 之下。
+   解法：把 hand 的祖先（seat-box-0 / .me）和它自己一起抬到最上层。
+   ================================================================== */
+body #table .seat-box-0,
+body #table .me,
+body #table .seat-box {
+  position: relative !important;
+  z-index: 970 !important;
+}
+body #hand, #hand {
+  z-index: 980 !important;
+  position: fixed !important;
+}
+
+/* ==================================================================
+   v274 手牌坐标正常但画不出来 —— 被祖先元素的 overflow 裁掉了。
+   #hand 是 position:fixed 嵌在 seat-box-0/.me 里面，只要祖先有
+   overflow:hidden 就会被整块裁掉（rect 还在，但一像素都不画）。
+   放开整条祖先链的裁剪。
+   ================================================================== */
+body #table .seat-box-0,
+body #table .me,
+body #table .seat-box,
+body #table {
+  overflow: visible !important;
+}
+body #hand {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  clip-path: none !important;
+  contain: none !important;
+}
+
+/* v275 手牌层级提到 980 后压住了左侧两个按钮 → 按钮提到 990，压在手牌之上 */
+#table .left-sort, body #table .left-sort {
+  z-index: 990 !important;
+}
+
+/* ==================================================================
+   v278 兜底：右下三个主按钮绝不允许被隐藏。
+   早前为「浮层打开时按钮退让」加的 body.panel-open 隐藏规则一直不可靠，
+   一旦 panel-open 类残留，推荐/过牌/出牌就永久消失（用户实测）。
+   现在无论什么状态，按钮都保持可见可点。
+   ================================================================== */
+body.panel-open #actionbar,
+body.panel-open .actionbar.side-actions,
+body #actionbar,
+body .actionbar.side-actions {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: none !important;
+}
+
+/* ==================================================================
+   v279 真正的主因（用户反复反馈「手牌不出现」「按钮消失」）：
+     body.show-setup #hand,
+     body.show-setup .actionbar.side-actions,
+     body.show-setup #actionbar { visibility: hidden !important; }
+   「难度/规则」设置条每局开始显示 8 秒，这 8 秒里手牌和右下三个按钮被整块隐藏，
+   表现就是「打开链接手牌半天不出来，点一下规则学习才出来」。
+   设置条应该浮在上面，不该把底下的牌和按钮藏掉。
+   ================================================================== */
+body.show-setup #hand,
+body.show-setup #actionbar,
+body.show-setup .actionbar.side-actions,
+body.show-setup #table .left-sort,
+body.show-setup #left-sort {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+/* ==================================================================
+   v280 用户要求：
+   ① 上家/下家的座位再往上提一点（当前信息条 top=106）
+   ② 我出的牌固定在桌子中间，与上家、下家出的牌同一条水平线，
+      不要再跑到对家那块顶部区域（对家区 top=6~102、对家出牌 top=34）
+   实测基准：上家/下家出牌卡 top≈129（信息条 106 + 23）
+   ================================================================== */
+
+/* ① 上下两家整体上提 22px */
+body #table .seat-left,
+body #table .seat-right {
+  margin-top: -22px !important;
+}
+
+/* ② 我出的牌：绝对定位到正中，纵向与两侧出牌同一水平线 */
+body #table .center-play {
+  position: absolute !important;
+  left: 50% !important;
+  top: 96px !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+  z-index: 30 !important;
+}
+body #table .center-play .card {
+  margin-top: 0 !important;
+}
+/* v281 我出的牌对齐到与上家/下家同一水平线（实测两侧出牌 top=107） */
+body #table .center-play { top: 107px !important; }
+
+/* ==================================================================
+   v282 用户指定摆位（截图里画了两个红框）：
+   左边红框 → 对家出的牌     右边红框 → 我出的牌
+   按 979 宽视口换算：
+     左框中心 x≈348 → 35.5%   top≈32px
+     右框中心 x≈622 → 63.5%   top≈87px
+   ================================================================== */
+body #table .seat-top .played {
+  position: absolute !important;
+  left: 35.5% !important;
+  top: 32px !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+}
+
+body #table .center-play {
+  position: absolute !important;
+  left: 63.5% !important;
+  top: 87px !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+  z-index: 40 !important;
+}
+
+/* v283 修 v282 的单位错误：
+   .seat-top .played 的父级只有 124px 宽，写 left:35.5% 只等于 44px，
+   根本没挪到位置。改用 vw（相对视口），979 宽时 35.5vw = 348px。 */
+body #table .seat-top .played {
+  left: 35.5vw !important;
+  top: 32px !important;
+  transform: translateX(-50%) !important;
+}
+body #table .center-play {
+  left: 63.5vw !important;
+  top: 87px !important;
+  transform: translateX(-50%) !important;
+}
+
+/* v284 真正的原因：.seat-top 是 position:relative，成了 .played 的定位基准，
+   于是 left:35.5vw(347px) 变成了「对家座位左侧再往右 347px」= 屏幕 774 处。
+   把 .seat-top 改成 static，.played 的基准回到 #table（全宽），35.5vw 才等于 348。 */
+body #table .seat-top {
+  position: static !important;
+}
+body #table .seat-top .played {
+  left: 35.5vw !important;
+  top: 32px !important;
+  transform: translateX(-50%) !important;
+}
+
+/* ==================================================================
+   v285 用户要求：我出的牌放在与对家对称的位置。
+   实测：对家的牌在 x=348（35.5vw），对称点 = 979-348 = 631（64.5vw）。
+   之前一直改 .center-play 没效果 —— 我出的牌实际渲染在 .me .played 里，
+   它当时在 x=489 / y=48（正上方居中，看起来就像跑到对家的桌上）。
+   把 .me 设为 static，让 .played 以 #table 全宽为基准定位。
+   ================================================================== */
+body #table .me {
+  position: static !important;
+}
+body #table .me .played {
+  position: absolute !important;
+  left: 64.5vw !important;
+  top: 32px !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+  z-index: 40 !important;
+}

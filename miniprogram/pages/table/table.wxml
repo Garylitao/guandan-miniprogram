@@ -1,0 +1,227 @@
+<view class="tb">
+
+  <!-- 顶部信息条 -->
+  <view class="tb-top">
+    <view class="tb-lv">打 {{levelCard}}</view>
+    <view class="col grow" style="margin-left:20rpx">
+      <text class="tb-lv-t">第 {{roundNo}} 局 · 第 {{trickNo}} 墩 · 我队打 {{teamLevels[0]}}</text>
+      <text class="tb-lv-s">{{oppStyleName}} · 准确率 {{accuracyText}}</text>
+    </view>
+    <view id="btn-counter" class="tb-counter-btn" bindtap="toggleCounter">记牌器</view>
+  </view>
+
+  <!-- 记牌器 -->
+  <view class="tb-counter" wx:if="{{showCounter}}">
+    <!-- 事实层：记牌 -->
+    <view class="tb-c-title">① 记牌 · 每张牌的去向</view>
+    <view class="tb-c-grid">
+      <view class="tb-c-item" wx:for="{{counter}}" wx:key="k">
+        <text class="tb-c-k">{{item.k}}</text>
+        <text class="tb-c-v {{item.left===0?'out':''}}">剩 {{item.left}} / {{item.total}}</text>
+      </view>
+    </view>
+
+    <!-- 关键牌 + 断张 -->
+    <view class="tb-c-title">② 关键牌 · 王 / 级牌 / A / K（行家先记这些）</view>
+    <view class="tb-c-keys">
+      <view class="tb-c-key {{item.dead?'dead':''}}" wx:for="{{mem.keys}}" wx:key="name">
+        <text class="k-name">{{item.name}}</text>
+        <text class="k-line">已出 {{item.played}}</text>
+        <text class="k-line">我 {{item.mine}}</text>
+        <text class="k-line strong">外面 {{item.outside}}</text>
+      </view>
+    </view>
+    <view class="tb-c-dead" wx:if="{{mem.dead.length}}">断张：{{mem.dead}} — 已打光，谁都没有了，相关牌型做不出来</view>
+    <view class="tb-c-dead none" wx:else>断张：暂无（还没有任何点数被打光）</view>
+
+    <!-- 推断层：各家残局结构 -->
+    <view class="tb-c-title">③ 算牌 · 三家余牌结构推断（外面未见 {{mem.unseen}} 张，含逢人配 {{mem.wild}} 张）</view>
+    <view class="tb-c-seat" wx:for="{{mem.seats}}" wx:key="name">
+      <view class="cs-head">
+        <text class="cs-name">{{item.name}}{{item.teammate?'（队友）':''}}</text>
+        <text class="cs-size">剩 {{item.size}} 张</text>
+        <text class="cs-badge {{item.passed?'pass':''}}" wx:if="{{item.passed}}">本墩已过牌</text>
+        <text class="cs-danger">威胁 {{item.danger}}</text>
+      </view>
+      <view class="cs-codes"><text class="cs-code" wx:for="{{item.codes}}" wx:for-item="cd" wx:key="*this">{{cd}}</text></view>
+      <view class="cs-advice">{{item.advice}}</view>
+    </view>
+  </view>
+
+  <!-- ============ 俯视牌桌：四家围坐 ============ -->
+  <view class="felt" id="table-felt">
+
+    <!-- 四家座位：对家②在上、上家③在左、下家①在右、我在下 -->
+    <view class="seat s-{{item.pos}} {{item.isPartner?'partner':''}} {{item.isBest?'best':''}} {{item.active?'active':''}} {{item.out?'done':''}}"
+          wx:for="{{seats}}" wx:key="seat">
+      <view class="seat-backs" wx:if="{{item.backs.length}}">
+        <view class="bk" wx:for="{{item.backs}}" wx:for-item="bk" wx:key="*this" style="left:{{bk * 13}}rpx"></view>
+      </view>
+      <view class="seat-head">
+        <view class="av {{item.isPartner?'partner':''}} {{item.isMe?'me':''}}">
+          {{item.isPartner ? '队' : (item.isMe ? '我' : '对')}}
+        </view>
+        <view class="seat-meta">
+          <text class="seat-name">{{item.name}}</text>
+          <text class="seat-cnt">{{item.out ? item.rankText : ('剩 ' + item.count + ' 张')}}</text>
+        </view>
+      </view>
+
+      <view class="seat-play" wx:if="{{item.cards.length}}">
+        <pcard wx:for="{{item.cards}}" wx:for-item="c" wx:key="id"
+               card="{{c}}" level="{{levelCard}}" small="{{true}}" />
+      </view>
+      <view class="seat-pass" wx:elif="{{item.passed}}">不要</view>
+      <view class="seat-turn" wx:if="{{item.active}}">出牌中…</view>
+    </view>
+
+    <!-- 桌面中央：本轮最大牌与牌型 -->
+    <view class="felt-center" id="table-center">
+      <block wx:if="{{center}}">
+        <text class="fc-need">要压过</text>
+        <text class="fc-type">{{center.typeText}}</text>
+        <text class="fc-by">{{center.name}} 出的，目前全场最大</text>
+      </block>
+      <block wx:else>
+        <text class="fc-need">出牌权在你手上</text>
+        <text class="fc-type-sm">{{centerText}}</text>
+      </block>
+    </view>
+  </view>
+
+  <!-- 复盘条 -->
+  <view id="review-bar" class="tb-review {{reviewBad?'bad':''}}" wx:if="{{reviewText}}">{{reviewText}}</view>
+
+  <!-- ============ 手牌：真人手持码牌效果 ============ -->
+  <view class="tb-hand">
+    <view class="hand-bar">
+      <view class="hb-left">
+        <view id="btn-sort" class="hb-btn" bindtap="autoSort">一键理牌 · {{sortMode==='type'?'按牌型':'按大小'}}</view>
+        <view id="btn-manual" class="hb-btn {{manualMode?'on':''}}" bindtap="toggleManual">
+          {{manualMode ? '手动理牌中' : '手动理牌'}}
+        </view>
+      </view>
+      <text class="sub">已选 {{selectedCount}} 张</text>
+    </view>
+
+    <view class="hand-rows" catchtouchmove="onHandTouchMove">
+      <view class="hand-row" wx:for="{{handRows}}" wx:for-item="row" wx:for-index="ri" wx:key="ri">
+        <view class="hand-card {{selected[it.card.id]?'sel':''}} {{manualMode?'grab':''}}"
+              wx:for="{{row.cards}}" wx:for-item="it" wx:for-index="ci" wx:key="idx"
+              style="left:{{it.left}}rpx; z-index:{{it.z}}"
+              data-ri="{{ri}}" data-ci="{{ci}}"
+              catchtouchstart="onHandTouchStart"
+              catchtouchmove="onHandTouchMove"
+              catchtouchend="onHandTouchEnd">
+          <pcard card="{{it.card}}" level="{{levelCard}}"
+                 selected="{{selected[it.card.id] ? true : false}}" bind:tap="onCardTap" />
+        </view>
+      </view>
+    </view>
+
+    <view class="tb-hand-tip sub">
+      {{manualMode ? '按住任意一张牌左右拖动即可调整顺序' : '点牌选择；「一键理牌」按牌型 / 大小自动归位'}}
+    </view>
+  </view>
+
+  <!-- 操作栏 -->
+  <view class="tb-actions">
+    <view id="btn-hint" class="tb-btn hint {{(hintMode==='review'||hintMode==='off')?'dim':''}}" bindtap="hint">
+      {{hintMode==='full'?'方案提示':(hintMode==='lite'?'最优提示':'无提示')}}
+    </view>
+    <view id="btn-pass" class="tb-btn pass {{canPass&&isMyTurn?'':'dis'}}" bindtap="doPass">不要</view>
+    <view id="btn-play" class="tb-btn play {{isMyTurn&&selectedCount>0?'':'dis'}}" bindtap="play">
+      {{isMyTurn ? '出牌' : '等待中…'}}
+    </view>
+  </view>
+
+  <!-- 提示方案抽屉 -->
+  <view class="sh-mask" wx:if="{{hintOpen}}" bindtap="closeHint"></view>
+  <view id="hint-sheet" class="sh" wx:if="{{hintOpen}}">
+    <view class="row-between sh-head">
+      <view class="h2">出牌方案与理由</view>
+      <text class="sh-close" bindtap="closeHint">关闭</text>
+    </view>
+    <view class="sub" style="margin-bottom:12rpx">按推荐程度排名，点任意方案可直接选中对应手牌</view>
+    <view id="btn-deep" class="sh-deep" bindtap="deep">深度推演 · 抽样 1200 次对比各条路线胜率</view>
+    <scroll-view scroll-y class="sh-body">
+      <view class="sh-opt {{item.rank===1?'best':''}}" wx:for="{{options}}" wx:key="rank"
+            bindtap="chooseOption" data-rank="{{item.rank}}">
+        <view class="row-between">
+          <view class="row">
+            <view class="sh-rank r{{item.rank}}">#{{item.rank}}</view>
+            <text class="sh-title">{{item.title}}</text>
+          </view>
+          <view class="col" style="text-align:right">
+            <text class="sh-score">{{item.normalized}}</text>
+            <text class="sub">推荐指数</text>
+          </view>
+        </view>
+        <view class="row sh-tags">
+          <view class="tag" wx:for="{{item.tags}}" wx:for-item="tg" wx:key="*this">{{tg}}</view>
+          <view class="tag" wx:if="{{item.probText}}">{{item.probText}}</view>
+        </view>
+        <view class="sh-mc" wx:if="{{item.mcText}}">{{item.mcText}}</view>
+        <view class="sh-reason" wx:for="{{item.reasons}}" wx:for-item="rs" wx:key="*this">· {{rs}}</view>
+        <view class="sh-pick">点此选中该方案 →</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 深度推演结果 -->
+  <view class="sh-mask" wx:if="{{deepOpen}}" bindtap="closeDeep"></view>
+  <view id="deep-sheet" class="sh" wx:if="{{deepOpen}}">
+    <view class="row-between sh-head">
+      <view class="h2">深度推演 · 各条路线胜率</view>
+      <text class="sh-close" bindtap="closeDeep">关闭</text>
+    </view>
+    <scroll-view scroll-y class="sh-body">
+      <view class="dp-row {{item.best?'best':''}}" wx:for="{{deepLines}}" wx:key="k">
+        <text class="dp-k">{{item.k}}</text>
+        <view class="col dp-v">
+          <text class="dp-t">{{item.v}}</text>
+          <text class="dp-s">{{item.s}}</text>
+        </view>
+        <text class="dp-flag" wx:if="{{item.best}}">最优</text>
+      </view>
+      <view class="dp-note">{{deepNote}}</view>
+    </scroll-view>
+  </view>
+
+  <!-- 本局结算 -->
+  <view class="sh-mask" wx:if="{{over}}"></view>
+  <view id="result-panel" class="rs" wx:if="{{over}}">
+    <view class="rs-head {{result.win?'win':''}}">
+      <view class="rs-title">{{matchOver ? (matchWin ? '过 A 获胜！' : '本盘结束') : (result.win ? (result.doubleWin ? '双上！' : '本队头游') : '本局未拿头游')}}</view>
+      <view class="rs-sub">{{result.summary}}</view>
+    </view>
+    <view class="rs-body">
+      <view class="rs-line" wx:for="{{result.orderText}}" wx:key="*this">{{item}}</view>
+      <view class="divider"></view>
+      <view class="row-between rs-row" wx:if="{{settle}}">
+        <text>获得经验</text><text class="rs-xp">+{{settle.xpGained}} XP</text>
+      </view>
+      <view class="row-between rs-row" wx:if="{{settle}}">
+        <text>当前经验</text><text>{{settle.xpTotal}} XP</text>
+      </view>
+      <view class="row-between rs-row">
+        <text>本局决策准确率</text><text>{{result.accText}}</text>
+      </view>
+      <view class="row-between rs-row" wx:if="{{settle}}">
+        <text>学习等级</text>
+        <text>{{settle.level.name}}{{settle.levelUp ? '（升级！）' : ''}}</text>
+      </view>
+      <view class="sub" wx:if="{{settle && settle.next.next}}">
+        距「{{settle.next.next.name}}」还需 {{settle.next.xpGap}} XP
+        <text wx:if="{{settle.next.needCourses>0}}">，并补完 {{settle.next.needCourses}} 课</text>
+      </view>
+    </view>
+    <view class="rs-acts">
+      <view class="btn primary" bindtap="nextRound">{{matchOver ? '重新开一盘' : '继续下一局'}}</view>
+      <view class="row" style="margin-top:20rpx">
+        <button class="btn gold grow" open-type="share">转发给好友</button>
+        <view class="btn ghost grow" style="margin-left:20rpx" bindtap="leave">返回首页</view>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,60 @@
+<view class="wrap" wx:if="{{user}}">
+  <view class="card pf-head">
+    <view class="row">
+      <view class="pf-av">{{user.avatarText}}</view>
+      <view class="col grow">
+        <text class="pf-name">{{user.nickname}}</text>
+        <text class="pf-phone">{{user.phone}} · 注册于 {{user.createdAt?'' : ''}}已注册玩家</text>
+      </view>
+      <view class="badge gold">{{level.alias}}</view>
+    </view>
+    <view class="progress" style="margin-top:24rpx"><view class="bar" style="width:{{next.progress}}%"></view></view>
+    <view class="row-between" style="margin-top:10rpx">
+      <text class="sub">当前等级：{{level.name}}</text>
+      <text class="sub" wx:if="{{next.next}}">距「{{next.next.name}}」{{next.xpGap}} XP</text>
+      <text class="sub" wx:else>最高等级</text>
+    </view>
+    <view class="sub pf-hint">{{hintCn}}</view>
+  </view>
+
+  <view class="card">
+    <view class="h2">数据面板</view>
+    <view class="pf-grid">
+      <view class="pf-cell" wx:for="{{stats}}" wx:key="k">
+        <text class="pf-v">{{item.v}}</text>
+        <text class="sub">{{item.k}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="h2">我的榜单名次</view>
+    <view class="pf-rank" wx:for="{{ranks}}" wx:key="name">
+      <text class="pf-rank-n">{{item.name}}</text>
+      <text class="pf-rank-v">第 {{item.rank}} 名 / 共 {{item.total}} 人</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="h2">战绩记录</view>
+    <view class="empty" wx:if="{{!history.length}}">还没有对局记录，去牌桌打一局吧</view>
+    <view class="pf-h" wx:for="{{history}}" wx:key="time">
+      <view class="col grow">
+        <view class="row">
+          <view class="badge {{item.win?'':'gray'}}">{{item.win?'本队头游':'未拿头游'}}</view>
+          <view class="badge {{item.doubleWin?'gold':'gray'}}" style="margin-left:10rpx" wx:if="{{item.doubleWin}}">双上</view>
+        </view>
+        <text class="sub" style="margin-top:8rpx">打 {{item.level}} · 升 {{item.step}} 级 · 准确率 {{item.acc}}%</text>
+      </view>
+      <view class="col" style="text-align:right">
+        <text class="pf-xp">+{{item.xp}} XP</text>
+        <text class="sub">{{item.time}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="btn primary" bindtap="goTable">继续实战练习</view>
+  <view class="btn ghost" style="margin-top:20rpx" bindtap="goRules">回规则课堂补课</view>
+  <view class="btn danger" style="margin-top:20rpx" bindtap="reset">重置全部学习数据</view>
+  <view class="sub foot">点右上角「···」可把小程序与你的当前排名转发给微信好友。</view>
+</view>

@@ -1,0 +1,32 @@
+.tp-av {
+  width: 68rpx; height: 68rpx; border-radius: 20rpx; margin-right: 16rpx;
+  background: linear-gradient(135deg,#7c63e0,#5e46c4); color:#fff; text-align:center; line-height:68rpx; font-weight:700;
+}
+.tp-av2 {
+  width: 56rpx; height: 56rpx; border-radius: 16rpx; margin-right: 14rpx; font-size: 24rpx;
+  background: #eef1f6; color:#5b6375; text-align:center; line-height:56rpx; font-weight:700;
+}
+.tp-t { font-size: 34rpx; font-weight: 800; margin: 24rpx 0 16rpx; line-height: 1.5; }
+.tp-c { font-size: 28rpx; line-height: 1.85; color: #2b3444; white-space: pre-wrap; }
+.tp-like {
+  padding: 12rpx 28rpx; border-radius: 999rpx; background:#f4f6f9; color:#6b7280; font-size: 26rpx;
+}
+.tp-like.on { background: rgba(217,56,47,.1); color:#d9382f; font-weight:700; }
+.tp-cm { margin-top: 28rpx; padding-top: 24rpx; border-top: 2rpx solid #f2f4f7; }
+.tp-au { font-size: 27rpx; font-weight: 600; }
+.tp-cm-c { font-size: 28rpx; line-height: 1.7; margin: 16rpx 0 8rpx; color:#2b3444; white-space: pre-wrap; }
+.tp-reply-btn { font-size: 24rpx; color:#0aa06e; }
+.tp-rp { background:#f7f8fb; border-radius: 12rpx; padding: 18rpx 20rpx; margin-top: 14rpx; }
+.tp-rp-a { font-size: 25rpx; color:#0aa06e; font-weight:600; }
+.tp-rp-c { font-size: 26rpx; line-height: 1.7; display: block; margin-top: 6rpx; color:#2b3444; }
+.tp-rp-t { display: block; margin-top: 6rpx; }
+.tp-bar {
+  position: fixed; left:0; right:0; bottom:0; background:#fff; padding: 18rpx 24rpx 34rpx;
+  box-shadow: 0 -4rpx 20rpx rgba(20,40,30,.08);
+}
+.tp-replying { font-size: 24rpx; color:#6b7280; margin-bottom: 12rpx; }
+.tp-input { background:#f6f7fa; border-radius: 12rpx; padding: 18rpx 22rpx; font-size: 27rpx; }
+.tp-send {
+  margin-left: 16rpx; padding: 18rpx 30rpx; background:#0aa06e; color:#fff; border-radius: 12rpx;
+  font-size: 27rpx; font-weight: 600;
+}
